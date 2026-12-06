@@ -46,22 +46,22 @@ fun NowPlayingScreen(
     }
 
     val background =
-        if (isDarkTheme) Color(0xFF08070D) else Color(0xFFF6F4FA)
+        if (isDarkTheme) Color(0xFF000000) else Color(0xFFF6F4FA)
 
     val primaryText =
         if (isDarkTheme) Color.White else Color(0xFF211B2B)
 
     val secondaryText =
-        if (isDarkTheme) Color(0xFF9992A7) else Color(0xFF716A7B)
+        if (isDarkTheme) Color(0xFFA19BAF) else Color(0xFF716A7B)
 
     val accent =
-        if (isDarkTheme) Color(0xFFC49AFF) else Color(0xFF7546A8)
+        if (isDarkTheme) Color(0xFFB58CFF) else Color(0xFF7546A8)
 
     val panelBackground =
-        if (isDarkTheme) Color(0xFF211A2D) else Color.White
+        if (isDarkTheme) Color(0xFF14121B) else Color.White
 
     val inactiveTrack =
-        if (isDarkTheme) Color(0xFF484052) else Color(0xFFDCD4E7)
+        if (isDarkTheme) Color(0xFF393342) else Color(0xFFDCD4E7)
 
     var title by remember { mutableStateOf("Nothing playing") }
     var artist by remember { mutableStateOf("Unknown artist") }
