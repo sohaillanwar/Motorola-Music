@@ -35,14 +35,13 @@ jobs:
             echo "Android SDK manager was not found on this runner."
             exit 1
           fi
-          echo "Using SDK manager: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses || true
 
-      - name: Install Android SDK packages
+      - name: Install Android SDK Platform 37 preview and build tools
         shell: bash
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
-          "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0"
+          "$SDKMANAGER" --channel=3 "platforms;android-37" "build-tools;37.0.0"
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
