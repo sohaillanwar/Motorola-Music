@@ -25,17 +25,11 @@ Motorola Music is an Android music player designed around a clean interface and 
 
 ## Screenshots
 
-The following screenshots are from the running application.
+The gallery below shows the actual app screens: Music Library, Equalizer, Settings, and Albums & Artists.
 
-| Music library | Equalizer |
-|---|---|
-| ![Music library](docs/screenshots/music-library.webp) | ![Equalizer](docs/screenshots/equalizer.webp) |
-
-| Settings | Albums and artists |
-|---|---|
-| ![Settings](docs/screenshots/settings.webp) | ![Albums and artists](docs/screenshots/albums-artists.webp) |
-
-*If screenshots do not appear yet, add the four image files to `docs/screenshots/` using the filenames shown above.*
+<div align="center">
+  <img src="docs/screenshots/gallery.jpg" alt="Motorola Music app screenshots: library, equalizer, settings, and albums and artists" width="720" />
+</div>
 
 ## Features
 
