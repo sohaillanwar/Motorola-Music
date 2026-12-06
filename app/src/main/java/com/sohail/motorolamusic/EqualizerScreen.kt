@@ -19,8 +19,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
-private val EqPurple = Color(0xFFC49AFF)
-private val EqMuted = Color(0xFF9992A7)
+private val EqPurple = Color(0xFFB58CFF)
+private val EqMuted = Color(0xFFA19BAF)
 
 private data class EqPreset(
     val name: String,
@@ -47,7 +47,7 @@ fun EqualizerScreen(
     }
 
     val backgroundColor =
-        if (isDarkTheme) Color(0xFF08070D) else Color(0xFFF5F2FA)
+        if (isDarkTheme) Color(0xFF000000) else Color(0xFFF5F2FA)
 
     val primaryText =
         if (isDarkTheme) Color.White else Color(0xFF211A2B)
@@ -59,7 +59,7 @@ fun EqualizerScreen(
         if (isDarkTheme) EqPurple else Color(0xFF7950B5)
 
     val inactiveTrack =
-        if (isDarkTheme) Color(0xFF484052) else Color(0xFFD8CDE8)
+        if (isDarkTheme) Color(0xFF393342) else Color(0xFFD8CDE8)
 
     val managerState = remember {
         mutableStateOf(AudioEffectsManager.current)
