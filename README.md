@@ -1,4 +1,4 @@
-<div align="center">
+
 
 # Motorola Music
 
@@ -13,7 +13,6 @@ Built with **Kotlin**, **Jetpack Compose**, and **AndroidX Media3**.
 
 **[Source code](https://github.com/sohaillanwar/Motorola-Music) · [Releases](https://github.com/sohaillanwar/Motorola-Music/releases) · [Report a bug](https://github.com/sohaillanwar/Motorola-Music/issues/new?template=bug_report.md)**
 
-</div>
 
 ---
 
@@ -200,8 +199,6 @@ Third-party dependencies, assets, trademarks, and other bundled materials may be
 **Sohail Anwar** · [GitHub profile](https://github.com/sohaillanwar)
 
 ---
-
-<div align="center">
 
 If this project is useful to you, consider giving it a ⭐ on GitHub.
 
