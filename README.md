@@ -1,65 +1,88 @@
+<div align="center">
+
 # Motorola Music
 
-A modern Android music player built with **Kotlin**, **Jetpack Compose**, and **AndroidX Media3**. Motorola Music focuses on a clean listening experience with local-library playback, background controls, and audio customization.
+### A refined, offline-first music player for Android
 
-<p align="center">
-  <strong>Motorola Music</strong><br/>
-  A local music player for Android
-</p>
+Built with **Kotlin**, **Jetpack Compose**, and **AndroidX Media3**.
 
-## Overview
+[![Android](https://img.shields.io/badge/Android-API%2024%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+[![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-| Detail | Value |
-|---|---|
-| Application ID | `com.sohail.motorolamusic` |
-| Current project version | `1.0` (versionCode `1`) |
-| Minimum Android version | Android 7.0 (API 24) |
-| Target SDK | API 37 |
-| Language | Kotlin |
-| UI toolkit | Jetpack Compose |
-| Playback | AndroidX Media3 |
+**[Source code](https://github.com/sohaillanwar/Motorola-Music) · [Releases](https://github.com/sohaillanwar/Motorola-Music/releases) · [Report a bug](https://github.com/sohaillanwar/Motorola-Music/issues/new?template=bug_report.md)**
 
-## Features
+</div>
 
-- Scan and browse music stored on the device
-- Background audio playback
-- Media notification, lock-screen, and system media controls
-- Now Playing screen and playback queue
-- Playlists, albums, and artists
-- Equalizer and audio effects, including bass boost and virtualizer
-- Audio visualizer
-- Crossfade settings
-- Sleep timer
-- Light and dark themes
-- Remove tracks from the in-app library or request device deletion through Android's confirmation flow
+---
 
-> Feature availability can depend on the Android version, device hardware, audio effects supported by the device, and granted permissions.
+## About
+
+Motorola Music is an Android music player designed around a clean interface and convenient control of music stored on your device. It combines a local music library with background playback, playback organization, and audio customization tools.
+
+> This is an independent project. It is not affiliated with, endorsed by, or sponsored by Motorola Mobility LLC. The Motorola name and related marks belong to their respective owners.
 
 ## Screenshots
 
-Screenshots will be added here as the UI captures are prepared. No mock screenshots are used in this repository.
+The following screenshots are from the running application.
+
+| Music library | Equalizer |
+|---|---|
+| ![Music library](docs/screenshots/music-library.webp) | ![Equalizer](docs/screenshots/equalizer.webp) |
+
+| Settings | Albums and artists |
+|---|---|
+| ![Settings](docs/screenshots/settings.webp) | ![Albums and artists](docs/screenshots/albums-artists.webp) |
+
+*If screenshots do not appear yet, add the four image files to `docs/screenshots/` using the filenames shown above.*
+
+## Features
+
+- **Local music library** — scan and browse tracks stored on the device.
+- **Library organization** — browse tracks, albums, artists, and playlists.
+- **Playback experience** — background playback, Now Playing screen, queue, and system media controls.
+- **Audio customization** — equalizer presets and frequency bands, bass boost, and virtualizer (subject to device support).
+- **Listening tools** — audio visualizer, crossfade settings, and sleep timer.
+- **Personalization** — light and dark appearance modes.
+- **Library management** — remove tracks from the in-app library or request device deletion through Android's confirmation flow.
+
+Feature availability may vary by Android version, device hardware, audio-effect support, and granted permissions.
+
+## App information
+
+| Property | Value |
+|---|---|
+| Application ID | `com.sohail.motorolamusic` |
+| Project version | `1.0` (`versionCode 1`) |
+| Minimum Android version | Android 7.0 (API 24) |
+| Compile / target SDK | 37 / 37 |
+| Main language | Kotlin |
+| UI | Jetpack Compose + Material 3 |
+| Playback engine | AndroidX Media3 / ExoPlayer |
+| Build system | Gradle Kotlin DSL |
 
 ## Download and install
 
-Download the signed APK from the project's [GitHub Releases](https://github.com/sohaillanwar/Motorola-Music/releases) page when a release is available.
+Check the **[GitHub Releases](https://github.com/sohaillanwar/Motorola-Music/releases)** page for a signed APK when a release is published.
 
 1. Download the APK to your Android device.
-2. Open the downloaded APK.
-3. If Android prompts you, allow installation from the app or browser used to open the file.
-4. Review the requested permissions and install.
+2. Open the downloaded file.
+3. If Android asks, allow installation from the app or browser used to open the APK.
+4. Review the permission prompts and complete installation.
 
-Only install APKs from a release source you trust. Android may show a warning because the app is installed outside Google Play.
+Only install APKs from sources you trust. Sideloaded applications may display an Android security warning.
 
 ## Build from source
 
 ### Requirements
 
-- Android Studio with a compatible Android SDK
-- JDK 11 or a compatible JDK supported by your installed Android Gradle Plugin
-- Android SDK Platform 37 (as configured in this project)
+- Android Studio with Android SDK support
+- JDK compatible with the Android Gradle Plugin used by this project
+- Android SDK Platform 37
 - Git
 
-### Clone
+### Clone the repository
 
 ```bash
 git clone https://github.com/sohaillanwar/Motorola-Music.git
@@ -68,13 +91,13 @@ cd Motorola-Music
 
 ### Build a debug APK
 
-On Windows PowerShell:
+**Windows PowerShell**
 
 ```powershell
 .\gradlew.bat assembleDebug
 ```
 
-On macOS or Linux:
+**macOS / Linux**
 
 ```bash
 ./gradlew assembleDebug
@@ -88,21 +111,19 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ### Run tests
 
-Windows:
+**Windows PowerShell**
 
 ```powershell
 .\gradlew.bat test
-.\gradlew.bat connectedAndroidTest
 ```
 
-macOS or Linux:
+**macOS / Linux**
 
 ```bash
 ./gradlew test
-./gradlew connectedAndroidTest
 ```
 
-Instrumented tests require a connected Android device or emulator.
+Instrumented tests can be run with `connectedAndroidTest` when an emulator or physical Android device is connected.
 
 ## Project structure
 
@@ -119,6 +140,9 @@ Instrumented tests require a connected Android device or emulator.
 ├── gradle/
 │   ├── libs.versions.toml
 │   └── wrapper/
+├── .github/
+│   ├── ISSUE_TEMPLATE/
+│   └── workflows/
 ├── build.gradle.kts
 ├── gradle.properties
 ├── gradlew
@@ -126,7 +150,7 @@ Instrumented tests require a connected Android device or emulator.
 └── settings.gradle.kts
 ```
 
-## Main technologies
+## Technology stack
 
 - Kotlin
 - Jetpack Compose and Material 3
@@ -136,40 +160,34 @@ Instrumented tests require a connected Android device or emulator.
 - Coil for Compose image loading
 - Gradle Kotlin DSL and version catalogs
 
-## Permissions
+## Permissions and privacy
 
-Depending on Android version and enabled features, the app requests permissions for:
-- Reading local audio files
-- Posting playback notifications
-- Running media playback as a foreground service
-- Wake lock during playback
-- Microphone access for audio visualization/effects where required by the implementation
+The app manifest declares permissions related to local audio access, notifications, foreground media playback, wake locks, and microphone access. Android may apply different permission behavior depending on OS version.
 
-Android permission names and behavior vary by OS version. Review each permission prompt on your device.
-
-## Privacy
-
-Motorola Music is designed as a local music player. This repository does not document any account system or cloud music service. Review the source code and Android permission prompts to understand the behavior of the version you install. Do not assume that third-party libraries have the same privacy policy as this project.
+Motorola Music is intended for playback of local device audio. Review the source code and Android permission prompts to understand the behavior of the exact version you install. This README does not make a blanket claim about the behavior of third-party dependencies.
 
 ## Contributing
 
-Contributions, bug reports, and feature suggestions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Use the issue templates when reporting a bug or proposing a feature.
+Bug reports, improvements, and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before contributing. Use the repository's issue templates to report bugs or suggest features.
 
 ## Security
 
-Please do not publish exploitable security issues in public issues. Follow [SECURITY.md](SECURITY.md) for responsible reporting guidance.
+Please report security concerns privately rather than posting exploitable details in public issues. See [SECURITY.md](SECURITY.md).
 
 ## License
 
-This project is licensed under the **Apache License 2.0**. See [LICENSE](LICENSE) for the full license text.
+The original project code is licensed under the **Apache License 2.0**. See [LICENSE](LICENSE) for the complete terms.
 
-The license applies to this project's original code. Third-party libraries, assets, trademarks, and other bundled materials remain subject to their respective licenses and terms.
+Third-party dependencies, assets, trademarks, and other bundled materials may be subject to separate licences or terms. The Apache license does not grant rights to third-party trademarks.
 
-## Author
+## Maintainer
 
-**Sohail Anwar**  
-GitHub: [@sohaillanwar](https://github.com/sohaillanwar)
+**Sohail Anwar** · [GitHub profile](https://github.com/sohaillanwar)
 
 ---
 
-If you find the project useful, consider giving the repository a star.
+<div align="center">
+
+If this project is useful to you, consider giving it a ⭐ on GitHub.
+
+</div>
