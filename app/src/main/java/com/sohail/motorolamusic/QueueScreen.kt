@@ -46,7 +46,7 @@ fun QueueScreen(
     }
 
     val background = if (isDarkTheme) {
-        Color(0xFF08070D)
+        Color(0xFF000000)
     } else {
         Color(0xFFF6F4FA)
     }
@@ -58,19 +58,19 @@ fun QueueScreen(
     }
 
     val secondaryText = if (isDarkTheme) {
-        Color(0xFF9992A7)
+        Color(0xFFA19BAF)
     } else {
         Color(0xFF716A7B)
     }
 
     val accent = if (isDarkTheme) {
-        Color(0xFFC49AFF)
+        Color(0xFFB58CFF)
     } else {
         Color(0xFF7546A8)
     }
 
     val cardBackground = if (isDarkTheme) {
-        Color(0xFF1B1723)
+        Color(0xFF14121B)
     } else {
         Color.White
     }
