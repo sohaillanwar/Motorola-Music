@@ -36,10 +36,10 @@ import kotlin.math.log10
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-private val VisualizerBackground = Color(0xFF08080D)
-private val VisualizerPurple = Color(0xFFC49AFF)
-private val VisualizerMuted = Color(0xFF96919F)
-private val VisualizerCard = Color(0xFF17141F)
+private val VisualizerBackground = Color(0xFF000000)
+private val VisualizerPurple = Color(0xFFB58CFF)
+private val VisualizerMuted = Color(0xFFA19BAF)
+private val VisualizerCard = Color(0xFF14121B)
 
 private enum class VisualizerStyle {
     SPECTRUM,
