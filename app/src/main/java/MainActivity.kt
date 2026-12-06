@@ -46,11 +46,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Background = Color(0xFF08080D)
-private val SurfaceDark = Color(0xFF14131B)
-private val SurfaceLight = Color(0xFF1D1A27)
-private val Purple = Color(0xFFC49AFF)
-private val Muted = Color(0xFF96919F)
+private val Background = Color(0xFF000000)
+private val SurfaceDark = Color(0xFF0D0D12)
+private val SurfaceLight = Color(0xFF15151D)
+private val Purple = Color(0xFFB58CFF)
+private val Muted = Color(0xFFA19BAF)
 private val DividerColor = Color.White.copy(alpha = 0.07f)
 
 private val LightBackground = Color(0xFFF6F4FA)
@@ -360,7 +360,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
                             .background(
                                 Brush.radialGradient(
                                     listOf(
-                                        Color(0x332F1760),
+                                        Color(0x332B1450),
                                         Color.Transparent
                                     )
                                 ),
