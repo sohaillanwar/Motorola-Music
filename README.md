@@ -202,4 +202,3 @@ Third-party dependencies, assets, trademarks, and other bundled materials may be
 
 If this project is useful to you, consider giving it a ⭐ on GitHub.
 
-</div>
