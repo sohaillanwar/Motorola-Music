@@ -1,0 +1,45 @@
+# Android and Gradle generated files
+.gradle/
+**/build/
+local.properties
+
+# Local Gradle data
+.tmp/
+android/
+caches/
+daemon/
+jdks/
+kotlin-profile/
+native/
+wrapper/
+
+# Android Studio
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing credentials
+*.jks
+*.keystore
+keystore.properties
+
+# Secrets
+.env
+.env.*
+
+# OS files
+.DS_Store
+Thumbs.db
+# Release build files
+app/release/
+*.aab
+*.apk
+mapping.txt
+output-metadata.json
+
+# Signing keys
+*.jks
+*.keystore
+keystore.properties

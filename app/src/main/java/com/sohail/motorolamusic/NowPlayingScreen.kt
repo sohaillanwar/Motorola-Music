@@ -1,0 +1,601 @@
+
+package com.sohail.motorolamusic
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
+
+@Composable
+fun NowPlayingScreen(
+    controller: MediaController,
+    onBack: () -> Unit,
+    onOpenQueue: () -> Unit,
+    isDarkTheme: Boolean = true
+) {
+    BackHandler {
+        onBack()
+    }
+
+    val background =
+        if (isDarkTheme) Color(0xFF08070D) else Color(0xFFF6F4FA)
+
+    val primaryText =
+        if (isDarkTheme) Color.White else Color(0xFF211B2B)
+
+    val secondaryText =
+        if (isDarkTheme) Color(0xFF9992A7) else Color(0xFF716A7B)
+
+    val accent =
+        if (isDarkTheme) Color(0xFFC49AFF) else Color(0xFF7546A8)
+
+    val panelBackground =
+        if (isDarkTheme) Color(0xFF211A2D) else Color.White
+
+    val inactiveTrack =
+        if (isDarkTheme) Color(0xFF484052) else Color(0xFFDCD4E7)
+
+    var title by remember { mutableStateOf("Nothing playing") }
+    var artist by remember { mutableStateOf("Unknown artist") }
+    var artwork by remember { mutableStateOf<android.net.Uri?>(null) }
+
+    var playing by remember { mutableStateOf(controller.isPlaying) }
+    var position by remember { mutableLongStateOf(0L) }
+    var duration by remember { mutableLongStateOf(0L) }
+    var dragging by remember { mutableStateOf(false) }
+
+    var shuffle by remember {
+        mutableStateOf(controller.shuffleModeEnabled)
+    }
+
+    var repeat by remember {
+        mutableIntStateOf(controller.repeatMode)
+    }
+
+    // Update current track information.
+    DisposableEffect(controller) {
+
+        fun updateTrack() {
+            val metadata = controller.currentMediaItem?.mediaMetadata
+
+            title = metadata?.title?.toString() ?: "Nothing playing"
+            artist = metadata?.artist?.toString() ?: "Unknown artist"
+            artwork = metadata?.artworkUri
+
+            duration = controller.duration.takeIf {
+                it != C.TIME_UNSET && it > 0L
+            } ?: 0L
+
+            position = controller.currentPosition.coerceAtLeast(0L)
+            playing = controller.isPlaying
+            shuffle = controller.shuffleModeEnabled
+            repeat = controller.repeatMode
+        }
+
+        val listener = object : Player.Listener {
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playing = isPlaying
+            }
+
+            override fun onMediaItemTransition(
+                mediaItem: MediaItem?,
+                reason: Int
+            ) {
+                updateTrack()
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                updateTrack()
+            }
+
+            override fun onShuffleModeEnabledChanged(enabled: Boolean) {
+                shuffle = enabled
+            }
+
+            override fun onRepeatModeChanged(repeatMode: Int) {
+                repeat = repeatMode
+            }
+        }
+
+        controller.addListener(listener)
+        updateTrack()
+
+        onDispose {
+            controller.removeListener(listener)
+        }
+    }
+
+    // Playback progress updates.
+    LaunchedEffect(controller) {
+        while (true) {
+            if (!dragging) {
+                position = controller.currentPosition.coerceAtLeast(0L)
+            }
+
+            val currentDuration = controller.duration
+
+            if (currentDuration != C.TIME_UNSET && currentDuration > 0L) {
+                duration = currentDuration
+            }
+
+            delay(500)
+        }
+    }
+
+    // Artwork animation.
+    val artworkTransition =
+        rememberInfiniteTransition(label = "artwork_animation")
+
+    val artworkScale by artworkTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.035f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(4200),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "artwork_scale"
+    )
+
+    val artworkRotation by artworkTransition.animateFloat(
+        initialValue = -0.8f,
+        targetValue = 0.8f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(5000),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "artwork_rotation"
+    )
+
+    val progress = if (duration > 0L) {
+        position.coerceIn(0L, duration).toFloat()
+    } else {
+        0f
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(background)
+    ) {
+
+        // Blurred album artwork background.
+        Crossfade(
+            targetState = artwork,
+            animationSpec = tween(800),
+            label = "background_artwork_transition"
+        ) { currentArtwork ->
+
+            if (currentArtwork != null) {
+                AsyncImage(
+                    model = currentArtwork,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .blur(45.dp),
+                    contentScale = ContentScale.Crop
+                )
+            }
+        }
+
+        // Background overlay.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = if (isDarkTheme) {
+                            listOf(
+                                Color(0xDD08070D),
+                                Color(0xB908070D),
+                                Color(0xF508070D)
+                            )
+                        } else {
+                            listOf(
+                                Color(0xDDF6F4FA),
+                                Color(0xCFF6F4FA),
+                                Color(0xF5F6F4FA)
+                            )
+                        }
+                    )
+                )
+        )
+
+        // Ambient purple glow.
+        if (isDarkTheme) {
+            Box(
+                modifier = Modifier
+                    .size(330.dp)
+                    .align(Alignment.TopCenter)
+                    .offset(y = (-100).dp)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(
+                                Color(0x443D1D70),
+                                Color.Transparent
+                            )
+                        ),
+                        CircleShape
+                    )
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 25.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+
+            Spacer(Modifier.height(18.dp))
+
+            // Header with Queue button.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                TextButton(onClick = onBack) {
+                    Text(
+                        "‹ Back",
+                        color = accent,
+                        fontSize = 17.sp
+                    )
+                }
+
+                Spacer(Modifier.weight(1f))
+
+                Text(
+                    "NOW PLAYING",
+                    color = accent,
+                    fontSize = 11.sp,
+                    letterSpacing = 3.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(Modifier.weight(1f))
+
+                TextButton(onClick = onOpenQueue) {
+                    Text(
+                        "QUEUE",
+                        color = accent,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Spacer(Modifier.weight(0.7f))
+
+            // Album artwork.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .graphicsLayer {
+                        scaleX = if (playing) artworkScale else 1f
+                        scaleY = if (playing) artworkScale else 1f
+                        rotationZ = if (playing) artworkRotation else 0f
+                    }
+                    .background(
+                        Brush.linearGradient(
+                            if (isDarkTheme) {
+                                listOf(
+                                    Color(0xFF493263),
+                                    Color(0xFF17121F),
+                                    Color(0xFF30203F)
+                                )
+                            } else {
+                                listOf(
+                                    Color(0xFFE5D8F4),
+                                    Color(0xFFF5EFFB),
+                                    Color(0xFFD7C4EC)
+                                )
+                            }
+                        ),
+                        RoundedCornerShape(30.dp)
+                    )
+                    .border(
+                        1.dp,
+                        if (isDarkTheme) {
+                            Color.White.copy(alpha = 0.22f)
+                        } else {
+                            accent.copy(alpha = 0.20f)
+                        },
+                        RoundedCornerShape(30.dp)
+                    )
+                    .padding(10.dp)
+            ) {
+
+                Crossfade(
+                    targetState = artwork,
+                    animationSpec = tween(650),
+                    label = "album_artwork_transition"
+                ) { currentArtwork ->
+
+                    if (currentArtwork != null) {
+                        AsyncImage(
+                            model = currentArtwork,
+                            contentDescription = "Album artwork",
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(23.dp))
+                                .background(panelBackground),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(23.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color(0xFF493263),
+                                            Color(0xFF17121F),
+                                            Color(0xFF30203F)
+                                        )
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "♫",
+                                fontSize = 100.sp,
+                                color = Color.White.copy(alpha = 0.8f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(32.dp))
+
+            // Song title and artist.
+            Column(modifier = Modifier.fillMaxWidth()) {
+
+                Text(
+                    title,
+                    color = primaryText,
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(Modifier.height(7.dp))
+
+                Text(
+                    artist,
+                    color = accent,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(Modifier.height(22.dp))
+
+            // Playback progress slider.
+            Slider(
+                value = progress,
+                onValueChange = {
+                    dragging = true
+                    position = it.toLong()
+                },
+                onValueChangeFinished = {
+                    controller.seekTo(position)
+                    dragging = false
+                },
+                valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                enabled = duration > 0L,
+                colors = SliderDefaults.colors(
+                    thumbColor = accent,
+                    activeTrackColor = accent,
+                    inactiveTrackColor = inactiveTrack
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Current time and total duration.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+
+                Text(
+                    formatNowPlayingDuration(position),
+                    color = secondaryText,
+                    fontSize = 11.sp
+                )
+
+                Text(
+                    formatNowPlayingDuration(duration),
+                    color = secondaryText,
+                    fontSize = 11.sp
+                )
+            }
+
+            Spacer(Modifier.height(25.dp))
+
+            // Playback controls.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(
+                            if (isDarkTheme) {
+                                listOf(
+                                    Color(0xCC30243F),
+                                    Color(0xCC17131F),
+                                    Color(0xCC30243F)
+                                )
+                            } else {
+                                listOf(
+                                    Color(0xFFF0E8FA),
+                                    Color.White,
+                                    Color(0xFFE9DFF5)
+                                )
+                            }
+                        ),
+                        RoundedCornerShape(28.dp)
+                    )
+                    .border(
+                        1.dp,
+                        if (isDarkTheme) {
+                            Color.White.copy(alpha = 0.16f)
+                        } else {
+                            accent.copy(alpha = 0.15f)
+                        },
+                        RoundedCornerShape(28.dp)
+                    )
+                    .padding(vertical = 10.dp, horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                // Shuffle.
+                TextButton(
+                    onClick = {
+                        controller.shuffleModeEnabled =
+                            !controller.shuffleModeEnabled
+                    }
+                ) {
+                    Text(
+                        "🔀",
+                        fontSize = 19.sp,
+                        color = if (shuffle) accent else secondaryText
+                    )
+                }
+
+                // Previous.
+                IconButton(
+                    onClick = {
+                        controller.seekToPreviousMediaItem()
+                    }
+                ) {
+                    Text(
+                        "⏮",
+                        color = primaryText,
+                        fontSize = 25.sp
+                    )
+                }
+
+                // Play / Pause.
+                Button(
+                    onClick = {
+                        if (controller.isPlaying) {
+                            controller.pause()
+                        } else {
+                            controller.play()
+                        }
+                    },
+                    modifier = Modifier.size(66.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accent,
+                        contentColor = Color.White
+                    ),
+                    contentPadding = PaddingValues(0.dp)
+                ) {
+                    Text(
+                        if (playing) "Ⅱ" else "▶",
+                        fontSize = 25.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                // Next.
+                IconButton(
+                    onClick = {
+                        controller.seekToNextMediaItem()
+                    }
+                ) {
+                    Text(
+                        "⏭",
+                        color = primaryText,
+                        fontSize = 25.sp
+                    )
+                }
+
+                // Repeat.
+                TextButton(
+                    onClick = {
+                        controller.repeatMode = when (controller.repeatMode) {
+                            Player.REPEAT_MODE_OFF ->
+                                Player.REPEAT_MODE_ALL
+
+                            Player.REPEAT_MODE_ALL ->
+                                Player.REPEAT_MODE_ONE
+
+                            else ->
+                                Player.REPEAT_MODE_OFF
+                        }
+                    }
+                ) {
+                    Text(
+                        when (repeat) {
+                            Player.REPEAT_MODE_ONE -> "🔂"
+                            Player.REPEAT_MODE_ALL -> "🔁"
+                            else -> "↻"
+                        },
+                        fontSize = 19.sp,
+                        color = if (repeat != Player.REPEAT_MODE_OFF) {
+                            accent
+                        } else {
+                            secondaryText
+                        }
+                    )
+                }
+            }
+
+            Spacer(Modifier.weight(0.8f))
+
+            Text(
+                "MOTOROLA MUSIC",
+                color = secondaryText.copy(alpha = 0.75f),
+                fontSize = 10.sp,
+                letterSpacing = 4.sp
+            )
+
+            Spacer(Modifier.height(25.dp))
+        }
+    }
+}
+
+// Format milliseconds as minutes:seconds.
+private fun formatNowPlayingDuration(milliseconds: Long): String {
+    val totalSeconds = (milliseconds.coerceAtLeast(0L) / 1000L)
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+
+    return "%d:%02d".format(minutes, seconds)
+}
