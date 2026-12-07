@@ -25,28 +25,34 @@ Motorola Music is an Android music player designed around a clean interface and 
 
 ## Screenshots
 
-These screenshots show the Motorola Music app running on an Android device.
+These screenshots show Motorola Music v2.0 running on an Android device.
 
 <div align="center">
   <table>
     <tr>
       <td align="center">
-        <img src="docs/screenshots/WhatsApp%20Image%202026-12-06%20at%2018.50.12.jpeg" alt="Motorola Music library screen" width="260" />
-        <br /><strong>Music Library</strong>
+        <img src="docs/screenshots/WhatsApp%20Image%202026-12-07%20at%2013.20.58%20(1).jpeg" alt="Motorola Music Now Playing with Synced Lyrics" width="230" />
+        <br /><strong>Now Playing · Synced Lyrics</strong>
       </td>
       <td align="center">
-        <img src="docs/screenshots/WhatsApp%20Image%202026-12-06%20at%2018.50.13%20(1).jpeg" alt="Motorola Music equalizer screen" width="260" />
-        <br /><strong>Equalizer</strong>
+        <img src="docs/screenshots/WhatsApp%20Image%202026-12-07%20at%2013.20.58%20(2).jpeg" alt="Motorola Music Equalizer and Audio Effects" width="230" />
+        <br /><strong>Equalizer · Audio Studio</strong>
+      </td>
+      <td align="center">
+        <img src="docs/screenshots/WhatsApp%20Image%202026-12-07%20at%2013.20.57.jpeg" alt="Motorola Music Settings Themes and Accent Colors" width="230" />
+        <br /><strong>Settings · Themes &amp; Accents</strong>
       </td>
     </tr>
+  </table>
+  <table>
     <tr>
       <td align="center">
-        <img src="docs/screenshots/WhatsApp%20Image%202026-12-06%20at%2018.50.13%20(2).jpeg" alt="Motorola Music settings screen" width="260" />
-        <br /><strong>Settings</strong>
+        <img src="docs/screenshots/WhatsApp%20Image%202026-12-07%20at%2013.20.57%20(1).jpeg" alt="Motorola Music Settings Library Filters and Backup" width="230" />
+        <br /><strong>Settings · Library &amp; Backup</strong>
       </td>
       <td align="center">
-        <img src="docs/screenshots/WhatsApp%20Image%202026-12-06%20at%2018.50.13.jpeg" alt="Motorola Music albums and artists screen" width="260" />
-        <br /><strong>Albums & Artists</strong>
+        <img src="docs/screenshots/WhatsApp%20Image%202026-12-07%20at%2013.20.58.jpeg" alt="Motorola Music Developer and App Details" width="230" />
+        <br /><strong>Developer &amp; App Details</strong>
       </td>
     </tr>
   </table>
