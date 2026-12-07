@@ -117,7 +117,19 @@ fun QueueScreen(
                 player: Player,
                 events: Player.Events
             ) {
-                refreshQueue()
+                if (events.containsAny(
+                        Player.EVENT_TIMELINE_CHANGED,
+                        Player.EVENT_PLAYBACK_STATE_CHANGED
+                    )
+                ) {
+                    refreshQueue()
+                } else if (events.containsAny(
+                        Player.EVENT_MEDIA_ITEM_TRANSITION,
+                        Player.EVENT_POSITION_DISCONTINUITY
+                    )
+                ) {
+                    currentIndex = controller.currentMediaItemIndex
+                }
             }
         }
 

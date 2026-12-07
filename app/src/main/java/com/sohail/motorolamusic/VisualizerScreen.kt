@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.media.audiofx.Visualizer
 import android.os.Handler
 import android.os.Looper
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -53,6 +54,10 @@ fun VisualizerScreen(
     onBack: () -> Unit,
     isDarkTheme: Boolean = true
 ) {
+    BackHandler {
+        onBack()
+    }
+
     val context = LocalContext.current
 
     var hasPermission by remember {

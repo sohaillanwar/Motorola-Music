@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -57,27 +58,29 @@ fun PlaylistScreen(
         playlists = repository.getPlaylists()
     }
 
-    val selectedPlaylist = playlists.find {
-        it.id == selectedPlaylistId
+    val selectedPlaylist = remember(playlists, selectedPlaylistId) {
+        playlists.find { it.id == selectedPlaylistId }
     }
 
-    val playlistTracks = selectedPlaylist?.trackIds?.mapNotNull { id ->
-        tracks.find { it.id == id }
-    } ?: emptyList()
+    val tracksById = remember(tracks) {
+        tracks.associateBy { it.id }
+    }
 
-    BackHandler {
-        if (selectedPlaylistId != null) {
-            selectedPlaylistId = null
+    val playlistTracks = remember(selectedPlaylist, tracksById) {
+        selectedPlaylist?.trackIds?.mapNotNull { id -> tracksById[id] } ?: emptyList()
+    }
+
+    val addableTracks = remember(tracks, selectedPlaylist) {
+        if (selectedPlaylist == null) {
+            emptyList()
         } else {
-            onBack()
+            val existingIds = selectedPlaylist.trackIds.toHashSet()
+            tracks.filter { it.id !in existingIds }
         }
     }
 
-    fun playFrom(index: Int) {
-        val player = controller ?: return
-        if (index !in playlistTracks.indices) return
-
-        val queue = playlistTracks.map { song ->
+    val playlistMediaItems = remember(playlistTracks) {
+        playlistTracks.map { song ->
             MediaItem.Builder()
                 .setUri(song.contentUri)
                 .setMediaId(song.id.toString())
@@ -91,8 +94,21 @@ fun PlaylistScreen(
                 )
                 .build()
         }
+    }
 
-        player.setMediaItems(queue, index, 0L)
+    BackHandler {
+        if (selectedPlaylistId != null) {
+            selectedPlaylistId = null
+        } else {
+            onBack()
+        }
+    }
+
+    fun playFrom(index: Int) {
+        val player = controller ?: return
+        if (index !in playlistMediaItems.indices) return
+
+        player.setMediaItems(playlistMediaItems, index, 0L)
         player.prepare()
         player.play()
     }
@@ -285,8 +301,7 @@ fun PlaylistScreen(
                 verticalArrangement = Arrangement.spacedBy(9.dp),
                 contentPadding = PaddingValues(bottom = 12.dp)
             ) {
-                items(playlistTracks, key = { it.id }) { song ->
-                    val songIndex = playlistTracks.indexOf(song)
+                itemsIndexed(playlistTracks, key = { _, song -> song.id }) { songIndex, song ->
 
                     Row(
                         modifier = Modifier
@@ -358,7 +373,7 @@ fun PlaylistScreen(
                 }
 
                 items(
-                    tracks.filter { it.id !in selectedPlaylist.trackIds },
+                    addableTracks,
                     key = { it.id }
                 ) { song ->
                     Row(

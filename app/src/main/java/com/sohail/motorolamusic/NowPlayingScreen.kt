@@ -135,8 +135,14 @@ fun NowPlayingScreen(
     }
 
     // Playback progress updates.
-    LaunchedEffect(controller) {
-        while (true) {
+    LaunchedEffect(controller, playing) {
+        position = controller.currentPosition.coerceAtLeast(0L)
+        val initialDuration = controller.duration
+        if (initialDuration != C.TIME_UNSET && initialDuration > 0L) {
+            duration = initialDuration
+        }
+
+        while (playing) {
             if (!dragging) {
                 position = controller.currentPosition.coerceAtLeast(0L)
             }
@@ -515,6 +521,9 @@ fun NowPlayingScreen(
                         if (controller.isPlaying) {
                             controller.pause()
                         } else {
+                            if (controller.playbackState == Player.STATE_IDLE) {
+                                controller.prepare()
+                            }
                             controller.play()
                         }
                     },

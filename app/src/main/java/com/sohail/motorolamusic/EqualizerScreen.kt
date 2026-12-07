@@ -61,47 +61,53 @@ fun EqualizerScreen(
     val inactiveTrack =
         if (isDarkTheme) Color(0xFF393342) else Color(0xFFD8CDE8)
 
-    val managerState = remember {
-        mutableStateOf(AudioEffectsManager.current)
+    val manager = AudioEffectsManager.current
+    val effectsRevision = manager?.effectsRevision ?: 0
+
+    LaunchedEffect(manager) {
+        manager?.ensureEffectsInitialized()
     }
 
-    var manager by managerState
-
-    LaunchedEffect(Unit) {
-        manager = AudioEffectsManager.current
+    val bandCount = remember(manager, effectsRevision) {
+        manager?.bandCount ?: 0
     }
-
-    val bandCount = manager?.bandCount ?: 0
-    val range = manager?.bandLevelRange ?: intArrayOf(0, 0)
+    val range = remember(manager, effectsRevision) {
+        manager?.bandLevelRange ?: intArrayOf(0, 0)
+    }
+    val centerFrequencies = remember(manager, bandCount, effectsRevision) {
+        List(bandCount) { index ->
+            manager?.getCenterFrequency(index) ?: 0
+        }
+    }
 
     val minLevel = range.getOrElse(0) { 0 }
     val maxLevel = range.getOrElse(1) { 0 }
 
-    var enabled by remember(manager) {
+    var enabled by remember(manager, effectsRevision) {
         mutableStateOf(manager?.isEqualizerEnabled ?: false)
     }
 
-    var bassEnabled by remember(manager) {
+    var bassEnabled by remember(manager, effectsRevision) {
         mutableStateOf(manager?.isBassBoostEnabled ?: false)
     }
 
-    var virtualizerEnabled by remember(manager) {
+    var virtualizerEnabled by remember(manager, effectsRevision) {
         mutableStateOf(manager?.isVirtualizerEnabled ?: false)
     }
 
-    var bassStrength by remember(manager) {
+    var bassStrength by remember(manager, effectsRevision) {
         mutableFloatStateOf(manager?.bassStrength?.toFloat() ?: 500f)
     }
 
-    var virtualizerStrength by remember(manager) {
+    var virtualizerStrength by remember(manager, effectsRevision) {
         mutableFloatStateOf(manager?.virtualizerStrength?.toFloat() ?: 500f)
     }
 
-    var selectedPreset by remember(manager) {
+    var selectedPreset by remember(manager, effectsRevision) {
         mutableStateOf(manager?.selectedPreset ?: "Flat")
     }
 
-    var levels by remember(manager) {
+    var levels by remember(manager, effectsRevision) {
         mutableStateOf(
             List(bandCount) { index ->
                 manager?.getBandLevel(index)?.toFloat() ?: 0f
@@ -202,6 +208,13 @@ fun EqualizerScreen(
                 )
             }
         } else {
+            val bassAvailable = remember(manager, effectsRevision) {
+                manager.isBassBoostAvailable
+            }
+            val virtualizerAvailable = remember(manager, effectsRevision) {
+                manager.isVirtualizerAvailable
+            }
+
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -232,7 +245,7 @@ fun EqualizerScreen(
                             checked = enabled,
                             onCheckedChange = {
                                 enabled = it
-                                manager?.setEqualizerEnabled(it)
+                                manager.setEqualizerEnabled(it)
                             },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
@@ -333,8 +346,7 @@ fun EqualizerScreen(
                         )
                     } else {
                         levels.forEachIndexed { index, level ->
-                            val frequency =
-                                manager?.getCenterFrequency(index) ?: 0
+                            val frequency = centerFrequencies.getOrElse(index) { 0 }
 
                             val frequencyLabel =
                                 if (frequency >= 1_000_000) {
@@ -361,13 +373,13 @@ fun EqualizerScreen(
                                         updated[index] = newValue
                                         levels = updated
 
-                                        manager?.setBandLevel(
+                                        manager.setBandLevel(
                                             index,
                                             newValue.roundToInt()
                                         )
 
                                         selectedPreset = "Custom"
-                                        manager?.saveSelectedPreset("Custom")
+                                        manager.saveSelectedPreset("Custom")
                                     },
                                     valueRange = if (maxLevel > minLevel) {
                                         minLevel.toFloat()..maxLevel.toFloat()
@@ -420,9 +432,9 @@ fun EqualizerScreen(
                             checked = bassEnabled,
                             onCheckedChange = {
                                 bassEnabled = it
-                                manager?.setBassBoostEnabled(it)
+                                manager.setBassBoostEnabled(it)
                             },
-                            enabled = manager?.isBassBoostAvailable == true,
+                            enabled = bassAvailable,
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
                                 checkedTrackColor = accentColor
@@ -442,11 +454,10 @@ fun EqualizerScreen(
                         value = bassStrength,
                         onValueChange = {
                             bassStrength = it
-                            manager?.setBassBoostStrength(it.roundToInt())
+                            manager.setBassBoostStrength(it.roundToInt())
                         },
                         valueRange = 0f..1000f,
-                        enabled = bassEnabled &&
-                                (manager?.isBassBoostAvailable == true),
+                        enabled = bassEnabled && bassAvailable,
                         colors = SliderDefaults.colors(
                             thumbColor = accentColor,
                             activeTrackColor = accentColor,
@@ -456,9 +467,16 @@ fun EqualizerScreen(
                         )
                     )
 
-                    if (manager?.isBassBoostAvailable != true) {
+                    if (manager.isBassBoostUsingEqFallback && bassEnabled) {
                         Text(
-                            "Not supported by this audio session",
+                            "Enhanced via audio session EQ low-band boost",
+                            color = secondaryText,
+                            fontSize = 11.sp
+                        )
+                    } else if (!bassAvailable) {
+                        Text(
+                            manager.bassBoostUnavailableReason
+                                ?: "Not supported by this audio session",
                             color = secondaryText,
                             fontSize = 11.sp
                         )
@@ -489,9 +507,9 @@ fun EqualizerScreen(
                             checked = virtualizerEnabled,
                             onCheckedChange = {
                                 virtualizerEnabled = it
-                                manager?.setVirtualizerEnabled(it)
+                                manager.setVirtualizerEnabled(it)
                             },
-                            enabled = manager?.isVirtualizerAvailable == true,
+                            enabled = virtualizerAvailable,
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
                                 checkedTrackColor = accentColor
@@ -511,11 +529,10 @@ fun EqualizerScreen(
                         value = virtualizerStrength,
                         onValueChange = {
                             virtualizerStrength = it
-                            manager?.setVirtualizerStrength(it.roundToInt())
+                            manager.setVirtualizerStrength(it.roundToInt())
                         },
                         valueRange = 0f..1000f,
-                        enabled = virtualizerEnabled &&
-                                (manager?.isVirtualizerAvailable == true),
+                        enabled = virtualizerEnabled && virtualizerAvailable,
                         colors = SliderDefaults.colors(
                             thumbColor = accentColor,
                             activeTrackColor = accentColor,
@@ -525,9 +542,16 @@ fun EqualizerScreen(
                         )
                     )
 
-                    if (manager?.isVirtualizerAvailable != true) {
+                    if (manager.isVirtualizerUsingEqFallback && virtualizerEnabled) {
                         Text(
-                            "Not supported by this audio session",
+                            "Enhanced via audio session spatial clarity",
+                            color = secondaryText,
+                            fontSize = 11.sp
+                        )
+                    } else if (!virtualizerAvailable) {
+                        Text(
+                            manager.virtualizerUnavailableReason
+                                ?: "Not supported by this audio session",
                             color = secondaryText,
                             fontSize = 11.sp
                         )

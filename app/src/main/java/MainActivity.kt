@@ -5,11 +5,13 @@ import android.app.RecoverableSecurityException
 import android.widget.Toast
 import android.content.ComponentName
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -150,6 +152,18 @@ fun MotorolaMusicApp(controller: MediaController?) {
         mutableStateOf(preferences.getBoolean("dark_theme", true))
     }
 
+    var sortOption by remember {
+        mutableStateOf(
+            TrackSortOption.fromKey(
+                preferences.getString(
+                    "library_sort_option",
+                    TrackSortOption.NAME_ASC.key
+                )
+            )
+        )
+    }
+    var showSortMenu by remember { mutableStateOf(false) }
+
     val pageBackground =
         if (isDarkTheme) Background else LightBackground
 
@@ -194,6 +208,27 @@ fun MotorolaMusicApp(controller: MediaController?) {
 
     val musicRepository = remember { MusicRepository(context) }
     val playlistRepository = remember { PlaylistRepository(context) }
+
+    var recentlyPlayedMap by remember {
+        mutableStateOf(musicRepository.getRecentlyPlayedTimestamps())
+    }
+
+    DisposableEffect(musicRepository) {
+        val libraryPrefs = context.applicationContext.getSharedPreferences(
+            "motorola_music_library",
+            Context.MODE_PRIVATE
+        )
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "recently_played_json") {
+                recentlyPlayedMap = musicRepository.getRecentlyPlayedTimestamps()
+            }
+        }
+        libraryPrefs.registerOnSharedPreferenceChangeListener(listener)
+        recentlyPlayedMap = musicRepository.getRecentlyPlayedTimestamps()
+        onDispose {
+            libraryPrefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+    }
 
     fun scanMusic() {
         scope.launch {
@@ -301,12 +336,17 @@ fun MotorolaMusicApp(controller: MediaController?) {
             controller.addListener(listener)
             isPlaying = controller.isPlaying
 
-            controller.currentMediaItem?.let {
+            val item = controller.currentMediaItem
+            if (item != null) {
                 currentTitle =
-                    it.mediaMetadata.title?.toString() ?: "Nothing playing"
+                    item.mediaMetadata.title?.toString() ?: "Nothing playing"
                 currentArtist =
-                    it.mediaMetadata.artist?.toString() ?: "Unknown artist"
-                currentArtwork = it.mediaMetadata.artworkUri
+                    item.mediaMetadata.artist?.toString() ?: "Unknown artist"
+                currentArtwork = item.mediaMetadata.artworkUri
+            } else {
+                currentTitle = "Nothing playing"
+                currentArtist = "Choose a song"
+                currentArtwork = null
             }
 
             onDispose {
@@ -315,10 +355,41 @@ fun MotorolaMusicApp(controller: MediaController?) {
         }
     }
 
-    val filteredTracks = tracks.filter {
-        it.title.contains(search, ignoreCase = true) ||
-                it.artist.contains(search, ignoreCase = true) ||
-                it.album.contains(search, ignoreCase = true)
+    val sortedTracks = remember(tracks, sortOption, recentlyPlayedMap) {
+        musicRepository.sortTracks(
+            tracks = tracks,
+            option = sortOption,
+            recentlyPlayed = recentlyPlayedMap
+        )
+    }
+
+    val filteredTracks = remember(sortedTracks, search) {
+        if (search.isBlank()) {
+            sortedTracks
+        } else {
+            sortedTracks.filter {
+                it.title.contains(search, ignoreCase = true) ||
+                    it.artist.contains(search, ignoreCase = true) ||
+                    it.album.contains(search, ignoreCase = true)
+            }
+        }
+    }
+
+    val queueMediaItems = remember(filteredTracks) {
+        filteredTracks.map { song ->
+            MediaItem.Builder()
+                .setUri(song.contentUri)
+                .setMediaId(song.id.toString())
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(song.title)
+                        .setArtist(song.artist)
+                        .setAlbumTitle(song.album)
+                        .setArtworkUri(song.albumArtUri)
+                        .build()
+                )
+                .build()
+        }
     }
 
     MaterialTheme(
@@ -431,6 +502,10 @@ fun MotorolaMusicApp(controller: MediaController?) {
 
                     // MAIN LIBRARY
                     else -> {
+                        BackHandler(enabled = search.isNotEmpty()) {
+                            search = ""
+                        }
+
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -525,7 +600,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
 
                             Spacer(Modifier.height(12.dp))
 
-                            // TRACK COUNT / LIBRARY STATUS
+                            // TRACK COUNT / LIBRARY SORT & STATUS
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
@@ -537,13 +612,87 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.2.sp
                                 )
+
+                                if (loading) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        "SCANNING…",
+                                        color = accent,
+                                        fontSize = 8.sp,
+                                        letterSpacing = 1.sp
+                                    )
+                                }
+
                                 Spacer(Modifier.weight(1f))
-                                Text(
-                                    if (loading) "SCANNING…" else "LOCAL MUSIC",
-                                    color = accent,
-                                    fontSize = 8.sp,
-                                    letterSpacing = 1.sp
-                                )
+
+                                Box {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(pageSurface)
+                                            .border(
+                                                width = 1.dp,
+                                                color = accent.copy(alpha = 0.28f),
+                                                shape = RoundedCornerShape(10.dp)
+                                            )
+                                            .clickable { showSortMenu = true }
+                                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "⇅  ${sortOption.shortLabel}",
+                                            color = accent,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                    }
+
+                                    DropdownMenu(
+                                        expanded = showSortMenu,
+                                        onDismissRequest = { showSortMenu = false },
+                                        modifier = Modifier.background(pageSurface)
+                                    ) {
+                                        TrackSortOption.entries.forEach { option ->
+                                            val isSelected = option == sortOption
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            text = option.label,
+                                                            color = if (isSelected) accent else primaryText,
+                                                            fontSize = 13.sp,
+                                                            fontWeight = if (isSelected) {
+                                                                FontWeight.SemiBold
+                                                            } else {
+                                                                FontWeight.Normal
+                                                            },
+                                                            modifier = Modifier.weight(1f)
+                                                        )
+                                                        if (isSelected) {
+                                                            Spacer(Modifier.width(12.dp))
+                                                            Text(
+                                                                "✓",
+                                                                color = accent,
+                                                                fontSize = 13.sp,
+                                                                fontWeight = FontWeight.Bold
+                                                            )
+                                                        }
+                                                    }
+                                                },
+                                                onClick = {
+                                                    sortOption = option
+                                                    preferences.edit()
+                                                        .putString("library_sort_option", option.key)
+                                                        .apply()
+                                                    showSortMenu = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
                             }
 
                             Spacer(Modifier.height(8.dp))
@@ -616,24 +765,9 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                                 durationColor = secondaryText,
                                                 artworkBackground = pageSurfaceVariant,
                                                 onClick = {
-                                                    val queue = filteredTracks.map { song ->
-                                                        MediaItem.Builder()
-                                                            .setUri(song.contentUri)
-                                                            .setMediaId(song.id.toString())
-                                                            .setMediaMetadata(
-                                                                MediaMetadata.Builder()
-                                                                    .setTitle(song.title)
-                                                                    .setArtist(song.artist)
-                                                                    .setAlbumTitle(song.album)
-                                                                    .setArtworkUri(song.albumArtUri)
-                                                                    .build()
-                                                            )
-                                                            .build()
-                                                    }
-
                                                     controller?.let { player ->
                                                         player.setMediaItems(
-                                                            queue,
+                                                            queueMediaItems,
                                                             index,
                                                             0L
                                                         )
@@ -674,6 +808,9 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                         if (controller.isPlaying) {
                                             controller.pause()
                                         } else {
+                                            if (controller.playbackState == Player.STATE_IDLE) {
+                                                controller.prepare()
+                                            }
                                             controller.play()
                                         }
                                     },
@@ -1706,6 +1843,14 @@ private fun AlbumsArtistsScreen(
     var selectedSection by remember { mutableIntStateOf(0) }
     var searchText by remember { mutableStateOf("") }
 
+    BackHandler {
+        if (searchText.isNotEmpty()) {
+            searchText = ""
+        } else {
+            onBack()
+        }
+    }
+
     val background = if (isDarkTheme) Background else LightBackground
     val surface = if (isDarkTheme) SurfaceDark else LightSurface
     val textColor = if (isDarkTheme) Color.White else LightText
@@ -1721,6 +1866,30 @@ private fun AlbumsArtistsScreen(
         tracks.groupBy { it.artist.trim().ifBlank { "Unknown artist" } }
             .toList()
             .sortedBy { it.first.lowercase() }
+            .map { (artist, artistTracks) ->
+                Triple(artist, artistTracks, artistTracks.map { it.albumId }.distinct().size)
+            }
+    }
+    val visibleAlbums = remember(albums, searchText) {
+        if (searchText.isBlank()) {
+            albums
+        } else {
+            albums.filter { (_, albumTracks) ->
+                val first = albumTracks.firstOrNull()
+                val albumName = first?.album.orEmpty()
+                val artistName = first?.artist.orEmpty()
+                albumName.contains(searchText, true) || artistName.contains(searchText, true)
+            }
+        }
+    }
+    val visibleArtists = remember(artists, searchText) {
+        if (searchText.isBlank()) {
+            artists
+        } else {
+            artists.filter { (artist, _, _) ->
+                artist.contains(searchText, true)
+            }
+        }
     }
 
     fun playTracks(groupTracks: List<MusicTrack>) {
@@ -1835,11 +2004,6 @@ private fun AlbumsArtistsScreen(
         Spacer(Modifier.height(14.dp))
 
         if (selectedSection == 0) {
-            val visibleAlbums = albums.filter { (_, albumTracks) ->
-                val albumName = albumTracks.firstOrNull()?.album.orEmpty()
-                val artistName = albumTracks.firstOrNull()?.artist.orEmpty()
-                albumName.contains(searchText, true) || artistName.contains(searchText, true)
-            }
             Text(
                 "${visibleAlbums.size} ALBUMS",
                 color = mutedColor,
@@ -1858,7 +2022,10 @@ private fun AlbumsArtistsScreen(
                     verticalArrangement = Arrangement.spacedBy(9.dp),
                     contentPadding = PaddingValues(bottom = 18.dp)
                 ) {
-                    itemsIndexed(visibleAlbums) { _, entry ->
+                    itemsIndexed(
+                        visibleAlbums,
+                        key = { _, entry -> "${entry.first.first}_${entry.first.second}" }
+                    ) { _, entry ->
                         val albumTracks = entry.second
                         val first = albumTracks.first()
                         CollectionItem(
@@ -1875,9 +2042,6 @@ private fun AlbumsArtistsScreen(
                 }
             }
         } else {
-            val visibleArtists = artists.filter { (artist, _) ->
-                artist.contains(searchText, true)
-            }
             Text(
                 "${visibleArtists.size} ARTISTS",
                 color = mutedColor,
@@ -1896,13 +2060,14 @@ private fun AlbumsArtistsScreen(
                     verticalArrangement = Arrangement.spacedBy(9.dp),
                     contentPadding = PaddingValues(bottom = 18.dp)
                 ) {
-                    itemsIndexed(visibleArtists) { _, entry ->
-                        val artistTracks = entry.second
+                    itemsIndexed(
+                        visibleArtists,
+                        key = { _, entry -> entry.first }
+                    ) { _, (artistName, artistTracks, albumCount) ->
                         val first = artistTracks.first()
-                        val albumCount = artistTracks.map { it.albumId }.distinct().size
                         CollectionItem(
                             artwork = first.albumArtUri,
-                            title = entry.first,
+                            title = artistName,
                             subtitle = "${artistTracks.size} songs • $albumCount albums",
                             surface = surface,
                             textColor = textColor,
