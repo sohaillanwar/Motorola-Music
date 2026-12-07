@@ -53,10 +53,10 @@ These screenshots show the Motorola Music app running on an Android device.
 
 ## Features
 
-- **Local music library** — scan and browse tracks stored on the device.
-- **Library organization** — browse tracks, albums, artists, and playlists.
-- **Playback experience** — background playback, Now Playing screen, queue, and system media controls.
-- **Audio customization** — equalizer presets and frequency bands, bass boost, and virtualizer (subject to device support).
+- **Local music library** — scan and browse tracks stored on the device with fast sorting (Recently Played, Recently Added, Name A–Z / Z–A, Duration shortest/longest).
+- **Library organization** — browse tracks, albums, artists, and playlists with full Android Back button navigation across screens.
+- **Playback experience** — background playback, Now Playing screen, queue, system media controls, and automatic restoration of your last song, queue, position, shuffle, and repeat mode on reopen.
+- **Audio customization** — equalizer presets and frequency bands, bass boost, and virtualizer with automatic audio-session EQ fallback on devices with effect-session limits.
 - **Listening tools** — audio visualizer, crossfade settings, and sleep timer.
 - **Personalization** — light and dark appearance modes.
 - **Library management** — remove tracks from the in-app library or request device deletion through Android's confirmation flow.
