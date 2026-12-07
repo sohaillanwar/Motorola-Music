@@ -3,12 +3,16 @@ package com.sohail.motorolamusic
 import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
@@ -41,7 +45,24 @@ data class MusicTrack(
     val albumId: Long,
     val albumArtUri: Uri,
     val dateAdded: Long = 0L,
+    val folderName: String = "Music",
+    val folderPath: String = "",
 )
+
+fun MusicTrack.toMediaItem(): MediaItem {
+    return MediaItem.Builder()
+        .setUri(contentUri)
+        .setMediaId(id.toString())
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setArtist(artist)
+                .setAlbumTitle(album)
+                .setArtworkUri(albumArtUri)
+                .build(),
+        )
+        .build()
+}
 
 class MusicRepository(private val context: Context) {
 
@@ -57,9 +78,48 @@ class MusicRepository(private val context: Context) {
     @Volatile
     private var recentlyPlayedCache: ConcurrentHashMap<Long, Long>? = null
 
+    @Volatile
+    private var favoriteIdsCache: MutableSet<Long>? = null
+
     fun getHiddenTrackIds(): Set<String> {
         return preferences.getStringSet("hidden_track_ids", emptySet())
             ?.toSet() ?: emptySet()
+    }
+
+    private fun ensureFavoriteIdsCache(): MutableSet<Long> {
+        favoriteIdsCache?.let { return it }
+        val set = ConcurrentHashMap.newKeySet<Long>()
+        preferences.getStringSet("favorite_track_ids", emptySet())
+            ?.forEach { raw ->
+                raw.toLongOrNull()?.let { set.add(it) }
+            }
+        favoriteIdsCache = set
+        return set
+    }
+
+    fun getFavoriteTrackIds(): Set<Long> {
+        return ensureFavoriteIdsCache().toSet()
+    }
+
+    fun isFavorite(trackId: Long): Boolean {
+        return trackId in ensureFavoriteIdsCache()
+    }
+
+    fun toggleFavorite(trackId: Long): Boolean {
+        if (trackId <= 0L) return false
+        val cache = ensureFavoriteIdsCache()
+        val nowFavorite = if (cache.contains(trackId)) {
+            cache.remove(trackId)
+            false
+        } else {
+            cache.add(trackId)
+            true
+        }
+        val snapshot = cache.map { it.toString() }.toSet()
+        preferences.edit {
+            putStringSet("favorite_track_ids", snapshot)
+        }
+        return nowFavorite
     }
 
     private fun ensureRecentlyPlayedCache(): ConcurrentHashMap<Long, Long> {
@@ -168,6 +228,13 @@ class MusicRepository(private val context: Context) {
 
             val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
 
+            val folderColumnName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                MediaStore.Audio.Media.RELATIVE_PATH
+            } else {
+                @Suppress("DEPRECATION")
+                MediaStore.Audio.Media.DATA
+            }
+
             val projection = arrayOf(
                 MediaStore.Audio.Media._ID,
                 MediaStore.Audio.Media.TITLE,
@@ -176,6 +243,7 @@ class MusicRepository(private val context: Context) {
                 MediaStore.Audio.Media.DURATION,
                 MediaStore.Audio.Media.ALBUM_ID,
                 MediaStore.Audio.Media.DATE_ADDED,
+                folderColumnName,
             )
 
             val selection =
@@ -214,6 +282,7 @@ class MusicRepository(private val context: Context) {
                 val dateAddedColumn = cursor.getColumnIndex(
                     MediaStore.Audio.Media.DATE_ADDED,
                 )
+                val folderColumn = cursor.getColumnIndex(folderColumnName)
 
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idColumn)
@@ -227,6 +296,21 @@ class MusicRepository(private val context: Context) {
                     } else {
                         0L
                     }
+
+                    val rawFolder = if (folderColumn >= 0) {
+                        cursor.getString(folderColumn).orEmpty()
+                    } else {
+                        ""
+                    }
+                    val cleanFolderPath = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        rawFolder.trimEnd('/', '\\')
+                    } else {
+                        File(rawFolder).parent.orEmpty()
+                    }
+                    val folderName = cleanFolderPath
+                        .substringAfterLast('/')
+                        .substringAfterLast('\\')
+                        .ifBlank { "Internal storage" }
 
                     val trackUri = ContentUris.withAppendedId(
                         collection,
@@ -250,6 +334,8 @@ class MusicRepository(private val context: Context) {
                             albumId = albumId,
                             albumArtUri = albumArtUri,
                             dateAdded = dateAdded,
+                            folderName = folderName,
+                            folderPath = cleanFolderPath,
                         ),
                     )
                 }

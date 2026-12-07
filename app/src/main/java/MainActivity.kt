@@ -19,6 +19,7 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -31,20 +32,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import coil.compose.AsyncImage
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -119,6 +122,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
     var currentArtwork by remember { mutableStateOf<android.net.Uri?>(null) }
 
     var selectedTab by remember { mutableIntStateOf(0) }
+    var exploreSection by remember { mutableIntStateOf(0) }
     var showNowPlaying by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
@@ -127,6 +131,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
     var showSettings by remember { mutableStateOf(false) }
     var actionTrack by remember { mutableStateOf<MusicTrack?>(null) }
     var showTrackActions by remember { mutableStateOf(false) }
+    var showAddToPlaylistDialog by remember { mutableStateOf(false) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
 
     val preferences = remember {
@@ -213,20 +218,61 @@ fun MotorolaMusicApp(controller: MediaController?) {
         mutableStateOf(musicRepository.getRecentlyPlayedTimestamps())
     }
 
+    var favoriteTrackIds by remember {
+        mutableStateOf(musicRepository.getFavoriteTrackIds())
+    }
+
     DisposableEffect(musicRepository) {
         val libraryPrefs = context.applicationContext.getSharedPreferences(
             "motorola_music_library",
             Context.MODE_PRIVATE
         )
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == "recently_played_json") {
-                recentlyPlayedMap = musicRepository.getRecentlyPlayedTimestamps()
+            when (key) {
+                "recently_played_json" -> {
+                    recentlyPlayedMap = musicRepository.getRecentlyPlayedTimestamps()
+                }
+                "favorite_track_ids" -> {
+                    favoriteTrackIds = musicRepository.getFavoriteTrackIds()
+                }
             }
         }
         libraryPrefs.registerOnSharedPreferenceChangeListener(listener)
         recentlyPlayedMap = musicRepository.getRecentlyPlayedTimestamps()
+        favoriteTrackIds = musicRepository.getFavoriteTrackIds()
         onDispose {
             libraryPrefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+    }
+
+    LaunchedEffect(showSleepTimer) {
+        while (showSleepTimer || SleepTimerManager.current?.isRunning == true) {
+            timerRemainingMillis = SleepTimerManager.current?.remainingTimeMillis() ?: 0L
+            delay(1000L)
+        }
+        timerRemainingMillis = 0L
+    }
+
+    var miniProgress by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(controller, isPlaying) {
+        if (controller == null) {
+            miniProgress = 0f
+            return@LaunchedEffect
+        }
+        fun updateMiniProgress() {
+            val dur = controller.duration
+            val pos = controller.currentPosition.coerceAtLeast(0L)
+            miniProgress = if (dur != C.TIME_UNSET && dur > 0L) {
+                (pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+        }
+        updateMiniProgress()
+        while (isPlaying) {
+            delay(500L)
+            updateMiniProgress()
         }
     }
 
@@ -376,20 +422,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
     }
 
     val queueMediaItems = remember(filteredTracks) {
-        filteredTracks.map { song ->
-            MediaItem.Builder()
-                .setUri(song.contentUri)
-                .setMediaId(song.id.toString())
-                .setMediaMetadata(
-                    MediaMetadata.Builder()
-                        .setTitle(song.title)
-                        .setArtist(song.artist)
-                        .setAlbumTitle(song.album)
-                        .setArtworkUri(song.albumArtUri)
-                        .build()
-                )
-                .build()
-        }
+        filteredTracks.map { it.toMediaItem() }
     }
 
     MaterialTheme(
@@ -464,7 +497,8 @@ fun MotorolaMusicApp(controller: MediaController?) {
                         QueueScreen(
                             controller = controller,
                             onBack = { showQueue = false },
-                            isDarkTheme = isDarkTheme
+                            isDarkTheme = isDarkTheme,
+                            playlistRepository = playlistRepository
                         )
                     }
 
@@ -474,7 +508,17 @@ fun MotorolaMusicApp(controller: MediaController?) {
                             controller = controller,
                             onBack = { showNowPlaying = false },
                             onOpenQueue = { showQueue = true },
-                            isDarkTheme = isDarkTheme
+                            isDarkTheme = isDarkTheme,
+                            favoriteTrackIds = favoriteTrackIds,
+                            onToggleFavorite = { trackId ->
+                                val nowFav = musicRepository.toggleFavorite(trackId)
+                                favoriteTrackIds = musicRepository.getFavoriteTrackIds()
+                                Toast.makeText(
+                                    context,
+                                    if (nowFav) "Added to Favorites" else "Removed from Favorites",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         )
                     }
 
@@ -485,16 +529,28 @@ fun MotorolaMusicApp(controller: MediaController?) {
                             controller = controller,
                             repository = playlistRepository,
                             onBack = { selectedTab = 0 },
-                            isDarkTheme = isDarkTheme
+                            isDarkTheme = isDarkTheme,
+                            favoriteTrackIds = favoriteTrackIds,
+                            onToggleFavorite = { trackId ->
+                                musicRepository.toggleFavorite(trackId)
+                                favoriteTrackIds = musicRepository.getFavoriteTrackIds()
+                            }
                         )
                     }
 
-                    // ALBUMS AND ARTISTS
+                    // ALBUMS, ARTISTS AND FOLDERS
                     selectedTab == 2 -> {
                         AlbumsArtistsScreen(
                             tracks = tracks,
                             controller = controller,
                             isDarkTheme = isDarkTheme,
+                            initialSection = exploreSection,
+                            onSectionChange = { exploreSection = it },
+                            favoriteTrackIds = favoriteTrackIds,
+                            onTrackMore = { track ->
+                                actionTrack = track
+                                showTrackActions = true
+                            },
                             onBack = { selectedTab = 0 },
                             onOpenVisualizer = { showVisualizer = true }
                         )
@@ -538,7 +594,13 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                 }
 
                                 HeaderAction("EQ", accent) { showEqualizer = true }
-                                HeaderAction("TIMER", accent) {
+                                val timerBadge = if (timerRemainingMillis > 0L) {
+                                    val mins = ((timerRemainingMillis + 59_999L) / 60_000L).coerceAtLeast(1L)
+                                    "${mins}m"
+                                } else {
+                                    "TIMER"
+                                }
+                                HeaderAction(timerBadge, accent) {
                                     timerRemainingMillis = SleepTimerManager.current
                                         ?.remainingTimeMillis() ?: 0L
                                     showSleepTimer = true
@@ -561,8 +623,14 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 LibraryCategoryTab("Tracks", selectedTab == 0, accent, primaryText, secondaryText, Modifier.weight(1f)) { selectedTab = 0 }
-                                LibraryCategoryTab("Albums", selectedTab == 2, accent, primaryText, secondaryText, Modifier.weight(1f)) { selectedTab = 2 }
-                                LibraryCategoryTab("Artists", selectedTab == 2, accent, primaryText, secondaryText, Modifier.weight(1f)) { selectedTab = 2 }
+                                LibraryCategoryTab("Albums", selectedTab == 2 && exploreSection == 0, accent, primaryText, secondaryText, Modifier.weight(1f)) {
+                                    exploreSection = 0
+                                    selectedTab = 2
+                                }
+                                LibraryCategoryTab("Artists", selectedTab == 2 && exploreSection == 1, accent, primaryText, secondaryText, Modifier.weight(1f)) {
+                                    exploreSection = 1
+                                    selectedTab = 2
+                                }
                                 LibraryCategoryTab("Playlists", selectedTab == 1, accent, primaryText, secondaryText, Modifier.weight(1f)) { selectedTab = 1 }
                             }
 
@@ -764,6 +832,8 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                                 tileColor = pageSurface,
                                                 durationColor = secondaryText,
                                                 artworkBackground = pageSurfaceVariant,
+                                                isFavorite = track.id in favoriteTrackIds,
+                                                accentColor = accent,
                                                 onClick = {
                                                     controller?.let { player ->
                                                         player.setMediaItems(
@@ -792,6 +862,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                     artist = currentArtist,
                                     artwork = currentArtwork,
                                     isPlaying = isPlaying,
+                                    progress = miniProgress,
                                     titleColor = primaryText,
                                     subtitleColor = secondaryText,
                                     tileColor = pageSurface,
@@ -889,6 +960,8 @@ fun MotorolaMusicApp(controller: MediaController?) {
 
                 // SONG ACTIONS
                 if (showTrackActions && actionTrack != null) {
+                    val currentActionTrack = actionTrack!!
+                    val isFav = currentActionTrack.id in favoriteTrackIds
                     AlertDialog(
                         onDismissRequest = {
                             showTrackActions = false
@@ -899,16 +972,93 @@ fun MotorolaMusicApp(controller: MediaController?) {
                         text = {
                             Column {
                                 Text(
-                                    actionTrack?.title.orEmpty(),
+                                    currentActionTrack.title,
                                     color = primaryText,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    currentActionTrack.artist,
+                                    color = secondaryText,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(10.dp))
+
+                                if (controller != null) {
+                                    TextButton(
+                                        onClick = {
+                                            val item = currentActionTrack.toMediaItem()
+                                            if (controller.mediaItemCount == 0) {
+                                                controller.setMediaItem(item)
+                                                controller.prepare()
+                                                controller.play()
+                                            } else {
+                                                val insertIdx = (controller.currentMediaItemIndex + 1)
+                                                    .coerceIn(0, controller.mediaItemCount)
+                                                controller.addMediaItem(insertIdx, item)
+                                            }
+                                            Toast.makeText(context, "Playing next", Toast.LENGTH_SHORT).show()
+                                            showTrackActions = false
+                                            actionTrack = null
+                                        }
+                                    ) {
+                                        Text("Play Next", color = accent)
+                                    }
+
+                                    TextButton(
+                                        onClick = {
+                                            val item = currentActionTrack.toMediaItem()
+                                            if (controller.mediaItemCount == 0) {
+                                                controller.setMediaItem(item)
+                                                controller.prepare()
+                                                controller.play()
+                                            } else {
+                                                controller.addMediaItem(item)
+                                            }
+                                            Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
+                                            showTrackActions = false
+                                            actionTrack = null
+                                        }
+                                    ) {
+                                        Text("Add to Queue", color = accent)
+                                    }
+                                }
+
                                 TextButton(
                                     onClick = {
-                                        val track = actionTrack ?: return@TextButton
+                                        showTrackActions = false
+                                        showAddToPlaylistDialog = true
+                                    }
+                                ) {
+                                    Text("Add to Playlist", color = accent)
+                                }
+
+                                TextButton(
+                                    onClick = {
+                                        val nowFav = musicRepository.toggleFavorite(currentActionTrack.id)
+                                        favoriteTrackIds = musicRepository.getFavoriteTrackIds()
+                                        Toast.makeText(
+                                            context,
+                                            if (nowFav) "Added to Favorites" else "Removed from Favorites",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        showTrackActions = false
+                                        actionTrack = null
+                                    }
+                                ) {
+                                    Text(
+                                        if (isFav) "Remove from Favorites" else "Add to Favorites",
+                                        color = accent
+                                    )
+                                }
+
+                                TextButton(
+                                    onClick = {
                                         scope.launch {
-                                            musicRepository.removeFromLibrary(track.id)
+                                            musicRepository.removeFromLibrary(currentActionTrack.id)
                                             tracks = musicRepository.loadTracks()
                                             Toast.makeText(
                                                 context,
@@ -920,7 +1070,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                         actionTrack = null
                                     }
                                 ) {
-                                    Text("Remove from Library", color = accent)
+                                    Text("Remove from Library", color = secondaryText)
                                 }
                                 TextButton(
                                     onClick = {
@@ -939,6 +1089,110 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                     actionTrack = null
                                 }
                             ) { Text("Close", color = accent) }
+                        }
+                    )
+                }
+
+                if (showAddToPlaylistDialog && actionTrack != null) {
+                    val targetTrack = actionTrack!!
+                    val availablePlaylists = remember(targetTrack.id) {
+                        playlistRepository.getPlaylists()
+                    }
+                    var inlineNewPlaylist by remember { mutableStateOf("") }
+
+                    AlertDialog(
+                        onDismissRequest = {
+                            showAddToPlaylistDialog = false
+                            actionTrack = null
+                        },
+                        containerColor = pageSurface,
+                        title = { Text("Add to playlist", color = primaryText) },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (availablePlaylists.isEmpty()) {
+                                    Text(
+                                        "No playlists yet. Create one below:",
+                                        color = secondaryText,
+                                        fontSize = 12.sp
+                                    )
+                                } else {
+                                    availablePlaylists.forEach { playlist ->
+                                        val alreadyIn = targetTrack.id in playlist.trackIds
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(pageSurfaceVariant)
+                                                .clickable {
+                                                    playlistRepository.addTrack(playlist.id, targetTrack.id)
+                                                    Toast.makeText(
+                                                        context,
+                                                        if (alreadyIn) "Already in ${playlist.name}" else "Added to ${playlist.name}",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                    showAddToPlaylistDialog = false
+                                                    actionTrack = null
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                playlist.name,
+                                                color = primaryText,
+                                                fontWeight = FontWeight.Medium,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Text(
+                                                if (alreadyIn) "✓" else "${playlist.trackIds.size}",
+                                                color = accent,
+                                                fontSize = 12.sp
+                                            )
+                                        }
+                                    }
+                                }
+
+                                OutlinedTextField(
+                                    value = inlineNewPlaylist,
+                                    onValueChange = { inlineNewPlaylist = it },
+                                    singleLine = true,
+                                    label = { Text("Or create new playlist") },
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = primaryText,
+                                        unfocusedTextColor = primaryText,
+                                        focusedBorderColor = accent,
+                                        unfocusedBorderColor = secondaryText,
+                                        focusedLabelColor = accent,
+                                        unfocusedLabelColor = secondaryText
+                                    )
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            if (inlineNewPlaylist.isNotBlank()) {
+                                TextButton(
+                                    onClick = {
+                                        playlistRepository.createPlaylistWithTracks(
+                                            inlineNewPlaylist.trim(),
+                                            listOf(targetTrack.id)
+                                        )
+                                        Toast.makeText(
+                                            context,
+                                            "Created & added to ${inlineNewPlaylist.trim()}",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        showAddToPlaylistDialog = false
+                                        actionTrack = null
+                                    }
+                                ) { Text("Create & Add", color = accent) }
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = {
+                                    showAddToPlaylistDialog = false
+                                    actionTrack = null
+                                }
+                            ) { Text("Cancel", color = secondaryText) }
                         }
                     )
                 }
@@ -1223,6 +1477,8 @@ private fun SongRow(
     tileColor: Color,
     durationColor: Color,
     artworkBackground: Color,
+    isFavorite: Boolean = false,
+    accentColor: Color = Purple,
     onClick: () -> Unit,
     onMore: () -> Unit
 ) {
@@ -1270,6 +1526,15 @@ private fun SongRow(
             )
         }
 
+        if (isFavorite) {
+            Text(
+                "♥",
+                color = accentColor,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(end = 6.dp)
+            )
+        }
+
         Text(
             formatDuration(track.duration),
             color = durationColor,
@@ -1291,6 +1556,7 @@ private fun MiniPlayer(
     artist: String,
     artwork: android.net.Uri?,
     isPlaying: Boolean,
+    progress: Float,
     titleColor: Color,
     subtitleColor: Color,
     tileColor: Color,
@@ -1301,8 +1567,9 @@ private fun MiniPlayer(
     onNext: () -> Unit
 ) {
     val cardShape = RoundedCornerShape(23.dp)
+    var dragDelta by remember { mutableFloatStateOf(0f) }
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
@@ -1320,88 +1587,120 @@ private fun MiniPlayer(
                 color = accent.copy(alpha = 0.22f),
                 shape = cardShape
             )
+            .pointerInput(onNext, onPrevious) {
+                detectHorizontalDragGestures(
+                    onDragStart = { dragDelta = 0f },
+                    onHorizontalDrag = { _, dragAmount ->
+                        dragDelta += dragAmount
+                    },
+                    onDragEnd = {
+                        when {
+                            dragDelta < -70f -> onNext()
+                            dragDelta > 70f -> onPrevious()
+                        }
+                        dragDelta = 0f
+                    },
+                    onDragCancel = { dragDelta = 0f }
+                )
+            }
             .clickable(onClick = onOpen)
-            .padding(horizontal = 9.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(accent.copy(alpha = 0.15f))
+                .fillMaxWidth()
+                .padding(horizontal = 9.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            AsyncImage(
-                model = artwork,
-                contentDescription = "Current album artwork",
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
-            if (artwork == null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("♫", color = accent, fontSize = 28.sp)
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(accent.copy(alpha = 0.15f))
+            ) {
+                AsyncImage(
+                    model = artwork,
+                    contentDescription = "Current album artwork",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+                if (artwork == null) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("♫", color = accent, fontSize = 28.sp)
+                    }
                 }
+            }
+
+            Spacer(Modifier.width(9.dp))
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(onClick = onOpen)
+            ) {
+                Text(
+                    "NOW PLAYING",
+                    color = accent,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    title,
+                    color = titleColor,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    artist,
+                    color = subtitleColor,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            IconButton(onClick = onPrevious, modifier = Modifier.size(35.dp)) {
+                Text("⏮", color = titleColor, fontSize = 17.sp)
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(43.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(accent, accent.copy(alpha = 0.72f))
+                        )
+                    )
+                    .clickable(onClick = onPlayPause),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    if (isPlaying) "Ⅱ" else "▶",
+                    color = Color.White,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            IconButton(onClick = onNext, modifier = Modifier.size(35.dp)) {
+                Text("⏭", color = titleColor, fontSize = 17.sp)
             }
         }
 
-        Spacer(Modifier.width(9.dp))
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .clickable(onClick = onOpen)
-        ) {
-            Text(
-                "NOW PLAYING",
+        if (progress > 0f) {
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.5.dp),
                 color = accent,
-                fontSize = 8.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.5.sp
+                trackColor = accent.copy(alpha = 0.14f)
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                title,
-                color = titleColor,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                artist,
-                color = subtitleColor,
-                fontSize = 10.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        IconButton(onClick = onPrevious, modifier = Modifier.size(35.dp)) {
-            Text("⏮", color = titleColor, fontSize = 17.sp)
-        }
-
-        Box(
-            modifier = Modifier
-                .size(43.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(accent, accent.copy(alpha = 0.72f))
-                    )
-                )
-                .clickable(onClick = onPlayPause),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                if (isPlaying) "Ⅱ" else "▶",
-                color = Color.White,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        IconButton(onClick = onNext, modifier = Modifier.size(35.dp)) {
-            Text("⏭", color = titleColor, fontSize = 17.sp)
         }
     }
 }
@@ -1767,7 +2066,7 @@ private fun SettingsDialog(
                 )
 
                 Text(
-                    "Crossfade playback will be activated in the playback engine update.",
+                    "Smoothly fades between the current and next song when crossfade is enabled.",
                     color = dialogMuted,
                     fontSize = 10.sp
                 )
@@ -1832,27 +2131,40 @@ private fun ThemeChoiceRow(
 }
 
 
+private data class CollectionDetail(
+    val title: String,
+    val subtitle: String,
+    val artwork: android.net.Uri?,
+    val tracks: List<MusicTrack>
+)
+
 @Composable
 private fun AlbumsArtistsScreen(
     tracks: List<MusicTrack>,
     controller: MediaController?,
     isDarkTheme: Boolean,
+    initialSection: Int = 0,
+    onSectionChange: (Int) -> Unit = {},
+    favoriteTrackIds: Set<Long> = emptySet(),
+    onTrackMore: (MusicTrack) -> Unit = {},
     onBack: () -> Unit,
     onOpenVisualizer: () -> Unit
 ) {
-    var selectedSection by remember { mutableIntStateOf(0) }
+    var selectedSection by remember(initialSection) { mutableIntStateOf(initialSection) }
     var searchText by remember { mutableStateOf("") }
+    var selectedDetail by remember { mutableStateOf<CollectionDetail?>(null) }
 
     BackHandler {
-        if (searchText.isNotEmpty()) {
-            searchText = ""
-        } else {
-            onBack()
+        when {
+            selectedDetail != null -> selectedDetail = null
+            searchText.isNotEmpty() -> searchText = ""
+            else -> onBack()
         }
     }
 
     val background = if (isDarkTheme) Background else LightBackground
     val surface = if (isDarkTheme) SurfaceDark else LightSurface
+    val surfaceVariant = if (isDarkTheme) SurfaceLight else LightSurfaceVariant
     val textColor = if (isDarkTheme) Color.White else LightText
     val mutedColor = if (isDarkTheme) Muted else LightMuted
     val accent = if (isDarkTheme) Purple else LightPurple
@@ -1869,6 +2181,11 @@ private fun AlbumsArtistsScreen(
             .map { (artist, artistTracks) ->
                 Triple(artist, artistTracks, artistTracks.map { it.albumId }.distinct().size)
             }
+    }
+    val folders = remember(tracks) {
+        tracks.groupBy { it.folderPath.ifBlank { it.folderName } to it.folderName }
+            .toList()
+            .sortedBy { it.first.second.lowercase() }
     }
     val visibleAlbums = remember(albums, searchText) {
         if (searchText.isBlank()) {
@@ -1891,27 +2208,160 @@ private fun AlbumsArtistsScreen(
             }
         }
     }
+    val visibleFolders = remember(folders, searchText) {
+        if (searchText.isBlank()) {
+            folders
+        } else {
+            folders.filter { (key, _) ->
+                key.second.contains(searchText, true) || key.first.contains(searchText, true)
+            }
+        }
+    }
 
-    fun playTracks(groupTracks: List<MusicTrack>) {
+    fun playTracks(groupTracks: List<MusicTrack>, startIndex: Int = 0, shuffle: Boolean = false) {
         val player = controller ?: return
         if (groupTracks.isEmpty()) return
-        val mediaItems = groupTracks.map { song ->
-            MediaItem.Builder()
-                .setMediaId(song.id.toString())
-                .setUri(song.contentUri)
-                .setMediaMetadata(
-                    MediaMetadata.Builder()
-                        .setTitle(song.title)
-                        .setArtist(song.artist)
-                        .setAlbumTitle(song.album)
-                        .setArtworkUri(song.albumArtUri)
-                        .build()
-                )
-                .build()
-        }
-        player.setMediaItems(mediaItems, 0, 0L)
+        val itemsToPlay = if (shuffle) groupTracks.shuffled() else groupTracks
+        val mediaItems = itemsToPlay.map { it.toMediaItem() }
+        player.setMediaItems(mediaItems, startIndex.coerceIn(0, mediaItems.lastIndex), 0L)
         player.prepare()
         player.play()
+    }
+
+    val currentDetail = selectedDetail
+    if (currentDetail != null) {
+        val detailMediaItems = remember(currentDetail) {
+            currentDetail.tracks.map { it.toMediaItem() }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(background)
+                .padding(horizontal = 20.dp)
+        ) {
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { selectedDetail = null }) {
+                    Text("‹ Back", color = accent, fontSize = 16.sp)
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "COLLECTION",
+                    color = accent,
+                    fontSize = 10.sp,
+                    letterSpacing = 2.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(surface)
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(accent.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (currentDetail.artwork != null) {
+                        AsyncImage(
+                            model = currentDetail.artwork,
+                            contentDescription = currentDetail.title,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text("♫", color = accent, fontSize = 30.sp)
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        currentDetail.title,
+                        color = textColor,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        currentDetail.subtitle,
+                        color = mutedColor,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = { playTracks(currentDetail.tracks, 0, shuffle = false) },
+                    enabled = controller != null && currentDetail.tracks.isNotEmpty(),
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("▶  Play All", fontWeight = FontWeight.SemiBold)
+                }
+
+                OutlinedButton(
+                    onClick = { playTracks(currentDetail.tracks, 0, shuffle = true) },
+                    enabled = controller != null && currentDetail.tracks.isNotEmpty(),
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("🔀  Shuffle", color = accent, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+                contentPadding = PaddingValues(bottom = 18.dp)
+            ) {
+                itemsIndexed(currentDetail.tracks, key = { _, song -> song.id }) { index, song ->
+                    SongRow(
+                        track = song,
+                        titleColor = textColor,
+                        subtitleColor = mutedColor,
+                        tileColor = surface,
+                        durationColor = mutedColor,
+                        artworkBackground = surfaceVariant,
+                        isFavorite = song.id in favoriteTrackIds,
+                        accentColor = accent,
+                        onClick = {
+                            controller?.let { player ->
+                                player.setMediaItems(detailMediaItems, index, 0L)
+                                player.prepare()
+                                player.play()
+                            }
+                        },
+                        onMore = { onTrackMore(song) }
+                    )
+                }
+            }
+        }
+        return
     }
 
     Column(
@@ -1931,7 +2381,7 @@ private fun AlbumsArtistsScreen(
                     letterSpacing = 2.sp
                 )
                 Text(
-                    "Albums & Artists",
+                    "Explore",
                     color = textColor,
                     fontSize = 27.sp,
                     fontWeight = FontWeight.SemiBold
@@ -1955,7 +2405,11 @@ private fun AlbumsArtistsScreen(
             singleLine = true,
             placeholder = {
                 Text(
-                    if (selectedSection == 0) "Search albums" else "Search artists",
+                    when (selectedSection) {
+                        0 -> "Search albums"
+                        1 -> "Search artists"
+                        else -> "Search folders"
+                    },
                     color = mutedColor,
                     fontSize = 13.sp
                 )
@@ -1977,7 +2431,7 @@ private fun AlbumsArtistsScreen(
                 .background(surface, RoundedCornerShape(15.dp))
                 .padding(4.dp)
         ) {
-            listOf("Albums", "Artists").forEachIndexed { index, label ->
+            listOf("Albums", "Artists", "Folders").forEachIndexed { index, label ->
                 val selected = selectedSection == index
                 Box(
                     modifier = Modifier
@@ -1987,7 +2441,10 @@ private fun AlbumsArtistsScreen(
                             if (selected) accent.copy(alpha = 0.22f)
                             else Color.Transparent
                         )
-                        .clickable { selectedSection = index }
+                        .clickable {
+                            selectedSection = index
+                            onSectionChange(index)
+                        }
                         .padding(vertical = 11.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -2003,78 +2460,146 @@ private fun AlbumsArtistsScreen(
 
         Spacer(Modifier.height(14.dp))
 
-        if (selectedSection == 0) {
-            Text(
-                "${visibleAlbums.size} ALBUMS",
-                color = mutedColor,
-                fontSize = 10.sp,
-                letterSpacing = 1.5.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(8.dp))
-            if (visibleAlbums.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No albums found", color = mutedColor)
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(9.dp),
-                    contentPadding = PaddingValues(bottom = 18.dp)
-                ) {
-                    itemsIndexed(
-                        visibleAlbums,
-                        key = { _, entry -> "${entry.first.first}_${entry.first.second}" }
-                    ) { _, entry ->
-                        val albumTracks = entry.second
-                        val first = albumTracks.first()
-                        CollectionItem(
-                            artwork = first.albumArtUri,
-                            title = first.album.ifBlank { "Unknown album" },
-                            subtitle = "${first.artist} • ${albumTracks.size} songs",
-                            surface = surface,
-                            textColor = textColor,
-                            mutedColor = mutedColor,
-                            accent = accent,
-                            onClick = { playTracks(albumTracks) }
-                        )
+        when (selectedSection) {
+            0 -> {
+                Text(
+                    "${visibleAlbums.size} ALBUMS",
+                    color = mutedColor,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(8.dp))
+                if (visibleAlbums.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("No albums found", color = mutedColor)
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(9.dp),
+                        contentPadding = PaddingValues(bottom = 18.dp)
+                    ) {
+                        itemsIndexed(
+                            visibleAlbums,
+                            key = { _, entry -> "${entry.first.first}_${entry.first.second}" }
+                        ) { _, entry ->
+                            val albumTracks = entry.second
+                            val first = albumTracks.first()
+                            val albumTitle = first.album.ifBlank { "Unknown album" }
+                            val albumSub = "${first.artist} • ${albumTracks.size} songs"
+                            CollectionItem(
+                                artwork = first.albumArtUri,
+                                title = albumTitle,
+                                subtitle = albumSub,
+                                surface = surface,
+                                textColor = textColor,
+                                mutedColor = mutedColor,
+                                accent = accent,
+                                onClick = {
+                                    selectedDetail = CollectionDetail(
+                                        title = albumTitle,
+                                        subtitle = albumSub,
+                                        artwork = first.albumArtUri,
+                                        tracks = albumTracks
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
             }
-        } else {
-            Text(
-                "${visibleArtists.size} ARTISTS",
-                color = mutedColor,
-                fontSize = 10.sp,
-                letterSpacing = 1.5.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(8.dp))
-            if (visibleArtists.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No artists found", color = mutedColor)
+
+            1 -> {
+                Text(
+                    "${visibleArtists.size} ARTISTS",
+                    color = mutedColor,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(8.dp))
+                if (visibleArtists.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("No artists found", color = mutedColor)
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(9.dp),
+                        contentPadding = PaddingValues(bottom = 18.dp)
+                    ) {
+                        itemsIndexed(
+                            visibleArtists,
+                            key = { _, entry -> entry.first }
+                        ) { _, (artistName, artistTracks, albumCount) ->
+                            val first = artistTracks.first()
+                            val artistSub = "${artistTracks.size} songs • $albumCount albums"
+                            CollectionItem(
+                                artwork = first.albumArtUri,
+                                title = artistName,
+                                subtitle = artistSub,
+                                surface = surface,
+                                textColor = textColor,
+                                mutedColor = mutedColor,
+                                accent = accent,
+                                onClick = {
+                                    selectedDetail = CollectionDetail(
+                                        title = artistName,
+                                        subtitle = artistSub,
+                                        artwork = first.albumArtUri,
+                                        tracks = artistTracks
+                                    )
+                                }
+                            )
+                        }
+                    }
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(9.dp),
-                    contentPadding = PaddingValues(bottom = 18.dp)
-                ) {
-                    itemsIndexed(
-                        visibleArtists,
-                        key = { _, entry -> entry.first }
-                    ) { _, (artistName, artistTracks, albumCount) ->
-                        val first = artistTracks.first()
-                        CollectionItem(
-                            artwork = first.albumArtUri,
-                            title = artistName,
-                            subtitle = "${artistTracks.size} songs • $albumCount albums",
-                            surface = surface,
-                            textColor = textColor,
-                            mutedColor = mutedColor,
-                            accent = accent,
-                            onClick = { playTracks(artistTracks) }
-                        )
+            }
+
+            else -> {
+                Text(
+                    "${visibleFolders.size} FOLDERS",
+                    color = mutedColor,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(8.dp))
+                if (visibleFolders.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("No folders found", color = mutedColor)
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(9.dp),
+                        contentPadding = PaddingValues(bottom = 18.dp)
+                    ) {
+                        itemsIndexed(
+                            visibleFolders,
+                            key = { _, entry -> entry.first.first }
+                        ) { _, (folderKey, folderTracks) ->
+                            val first = folderTracks.first()
+                            val folderSub = "${folderTracks.size} songs • ${folderKey.first}"
+                            CollectionItem(
+                                artwork = first.albumArtUri,
+                                title = folderKey.second,
+                                subtitle = folderSub,
+                                surface = surface,
+                                textColor = textColor,
+                                mutedColor = mutedColor,
+                                accent = accent,
+                                onClick = {
+                                    selectedDetail = CollectionDetail(
+                                        title = folderKey.second,
+                                        subtitle = "${folderTracks.size} songs",
+                                        artwork = first.albumArtUri,
+                                        tracks = folderTracks
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
             }

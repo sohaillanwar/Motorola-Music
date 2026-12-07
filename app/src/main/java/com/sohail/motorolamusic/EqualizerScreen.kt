@@ -115,6 +115,33 @@ fun EqualizerScreen(
         )
     }
 
+    var customPresets by remember(manager, effectsRevision) {
+        mutableStateOf(manager?.getCustomPresets() ?: emptyList())
+    }
+    var showSavePresetDialog by remember { mutableStateOf(false) }
+    var customPresetName by remember { mutableStateOf("") }
+
+    fun applyCustomPreset(preset: CustomEqPreset) {
+        val activeManager = manager ?: return
+        if (bandCount == 0) return
+
+        val newLevels = List(bandCount) { index ->
+            preset.bandLevels.getOrElse(index) { 0 }
+                .toFloat()
+                .coerceIn(minLevel.toFloat(), maxLevel.toFloat())
+        }
+        levels = newLevels
+        newLevels.forEachIndexed { index, value ->
+            activeManager.setBandLevel(index, value.roundToInt())
+        }
+        selectedPreset = preset.name
+        activeManager.saveSelectedPreset(preset.name)
+        if (!enabled) {
+            enabled = true
+            activeManager.setEqualizerEnabled(true)
+        }
+    }
+
     fun applyPreset(preset: EqPreset) {
         val activeManager = manager ?: return
         if (bandCount == 0) return
@@ -257,14 +284,36 @@ fun EqualizerScreen(
 
                 Spacer(Modifier.height(20.dp))
 
-                Text(
-                    "PRESETS",
-                    color = secondaryText,
-                    fontSize = 11.sp,
-                    letterSpacing = 2.sp
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "PRESETS",
+                        color = secondaryText,
+                        fontSize = 11.sp,
+                        letterSpacing = 2.sp,
+                        modifier = Modifier.weight(1f)
+                    )
 
-                Spacer(Modifier.height(10.dp))
+                    if (bandCount > 0) {
+                        TextButton(
+                            onClick = {
+                                customPresetName = ""
+                                showSavePresetDialog = true
+                            }
+                        ) {
+                            Text(
+                                "+ Save preset",
+                                color = accentColor,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(6.dp))
 
                 eqPresets.chunked(3).forEach { rowPresets ->
                     Row(
@@ -324,6 +373,72 @@ fun EqualizerScreen(
                     }
 
                     Spacer(Modifier.height(8.dp))
+                }
+
+                if (customPresets.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "CUSTOM PRESETS",
+                        color = secondaryText,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.8.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+
+                    customPresets.forEach { custom ->
+                        val selected = selectedPreset == custom.name
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                onClick = { applyCustomPreset(custom) },
+                                shape = RoundedCornerShape(14.dp),
+                                color = when {
+                                    selected && isDarkTheme -> Color(0xFF493263)
+                                    selected -> Color(0xFFE8DDF7)
+                                    isDarkTheme -> Color(0xFF1B1723)
+                                    else -> Color.White
+                                },
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (selected) accentColor
+                                    else if (isDarkTheme) Color.White.copy(alpha = 0.10f)
+                                    else Color(0xFFE1D8EC)
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        custom.name,
+                                        color = if (selected) accentColor else primaryText,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            manager.deleteCustomPreset(custom.name)
+                                            customPresets = manager.getCustomPresets()
+                                            if (selectedPreset == custom.name) {
+                                                selectedPreset = "Custom"
+                                            }
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Text("Delete", color = Color(0xFFFF7180), fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 Spacer(Modifier.height(18.dp))
@@ -561,6 +676,55 @@ fun EqualizerScreen(
                 Spacer(Modifier.height(25.dp))
             }
         }
+    }
+
+    if (showSavePresetDialog && manager != null) {
+        AlertDialog(
+            onDismissRequest = { showSavePresetDialog = false },
+            containerColor = if (isDarkTheme) Color(0xFF1B1723) else Color.White,
+            title = {
+                Text("Save EQ preset", color = primaryText)
+            },
+            text = {
+                OutlinedTextField(
+                    value = customPresetName,
+                    onValueChange = { customPresetName = it },
+                    singleLine = true,
+                    label = { Text("Preset name") },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = primaryText,
+                        unfocusedTextColor = primaryText,
+                        focusedBorderColor = accentColor,
+                        unfocusedBorderColor = secondaryText,
+                        focusedLabelColor = accentColor,
+                        unfocusedLabelColor = secondaryText
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = customPresetName.isNotBlank(),
+                    onClick = {
+                        val saved = manager.saveCustomPreset(
+                            name = customPresetName.trim(),
+                            bandLevels = levels.map { it.roundToInt() }
+                        )
+                        if (saved) {
+                            customPresets = manager.getCustomPresets()
+                            selectedPreset = customPresetName.trim()
+                        }
+                        showSavePresetDialog = false
+                    }
+                ) {
+                    Text("Save", color = accentColor)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSavePresetDialog = false }) {
+                    Text("Cancel", color = secondaryText)
+                }
+            }
+        )
     }
 }
 

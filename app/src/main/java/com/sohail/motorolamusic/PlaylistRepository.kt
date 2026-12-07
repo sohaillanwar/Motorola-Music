@@ -70,25 +70,50 @@ class PlaylistRepository(context: Context) {
             .apply()
     }
 
-    fun createPlaylist(name: String) {
+    fun createPlaylist(name: String): Boolean {
+        return createPlaylistWithTracks(name, emptyList())
+    }
+
+    fun createPlaylistWithTracks(name: String, trackIds: List<Long>): Boolean {
         val cleanName = name.trim()
-        if (cleanName.isBlank()) return
+        if (cleanName.isBlank()) return false
 
         val playlists = getPlaylists().toMutableList()
 
         if (playlists.any { it.name.equals(cleanName, ignoreCase = true) }) {
-            return
+            return false
         }
 
         playlists.add(
             Playlist(
                 id = java.util.UUID.randomUUID().toString(),
                 name = cleanName,
-                trackIds = emptyList()
+                trackIds = trackIds.distinct()
             )
         )
 
         savePlaylists(playlists)
+        return true
+    }
+
+    fun renamePlaylist(id: String, newName: String): Boolean {
+        val cleanName = newName.trim()
+        if (cleanName.isBlank()) return false
+
+        val playlists = getPlaylists()
+        if (playlists.any { it.id != id && it.name.equals(cleanName, ignoreCase = true) }) {
+            return false
+        }
+
+        val updated = playlists.map { playlist ->
+            if (playlist.id == id) {
+                playlist.copy(name = cleanName)
+            } else {
+                playlist
+            }
+        }
+        savePlaylists(updated)
+        return true
     }
 
     fun deletePlaylist(id: String) {
@@ -120,6 +145,24 @@ class PlaylistRepository(context: Context) {
             }
         }
 
+        savePlaylists(updated)
+    }
+
+    fun moveTrack(playlistId: String, fromIndex: Int, toIndex: Int) {
+        if (fromIndex == toIndex) return
+        val updated = getPlaylists().map { playlist ->
+            if (playlist.id == playlistId &&
+                fromIndex in playlist.trackIds.indices &&
+                toIndex in playlist.trackIds.indices
+            ) {
+                val mutable = playlist.trackIds.toMutableList()
+                val moved = mutable.removeAt(fromIndex)
+                mutable.add(toIndex, moved)
+                playlist.copy(trackIds = mutable)
+            } else {
+                playlist
+            }
+        }
         savePlaylists(updated)
     }
 }

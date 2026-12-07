@@ -39,7 +39,9 @@ fun NowPlayingScreen(
     controller: MediaController,
     onBack: () -> Unit,
     onOpenQueue: () -> Unit,
-    isDarkTheme: Boolean = true
+    isDarkTheme: Boolean = true,
+    favoriteTrackIds: Set<Long> = emptySet(),
+    onToggleFavorite: ((Long) -> Unit)? = null
 ) {
     BackHandler {
         onBack()
@@ -80,14 +82,31 @@ fun NowPlayingScreen(
         mutableIntStateOf(controller.repeatMode)
     }
 
+    var currentTrackId by remember {
+        mutableLongStateOf(controller.currentMediaItem?.mediaId?.toLongOrNull() ?: -1L)
+    }
+
+    var currentAlbum by remember {
+        mutableStateOf(controller.currentMediaItem?.mediaMetadata?.albumTitle?.toString() ?: "")
+    }
+
+    var playbackSpeed by remember {
+        mutableFloatStateOf(controller.playbackParameters.speed)
+    }
+
+    var showSongInfo by remember { mutableStateOf(false) }
+
     // Update current track information.
     DisposableEffect(controller) {
 
         fun updateTrack() {
-            val metadata = controller.currentMediaItem?.mediaMetadata
+            val item = controller.currentMediaItem
+            val metadata = item?.mediaMetadata
 
+            currentTrackId = item?.mediaId?.toLongOrNull() ?: -1L
             title = metadata?.title?.toString() ?: "Nothing playing"
             artist = metadata?.artist?.toString() ?: "Unknown artist"
+            currentAlbum = metadata?.albumTitle?.toString() ?: ""
             artwork = metadata?.artworkUri
 
             duration = controller.duration.takeIf {
@@ -98,6 +117,7 @@ fun NowPlayingScreen(
             playing = controller.isPlaying
             shuffle = controller.shuffleModeEnabled
             repeat = controller.repeatMode
+            playbackSpeed = controller.playbackParameters.speed
         }
 
         val listener = object : Player.Listener {
@@ -385,27 +405,70 @@ fun NowPlayingScreen(
 
             Spacer(Modifier.height(32.dp))
 
-            // Song title and artist.
-            Column(modifier = Modifier.fillMaxWidth()) {
+            // Song title, artist, favorite, speed & info.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        color = primaryText,
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
 
-                Text(
-                    title,
-                    color = primaryText,
-                    fontSize = 23.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                    Spacer(Modifier.height(7.dp))
 
-                Spacer(Modifier.height(7.dp))
+                    Text(
+                        artist,
+                        color = accent,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
-                Text(
-                    artist,
-                    color = accent,
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (onToggleFavorite != null && currentTrackId > 0L) {
+                    val isFav = currentTrackId in favoriteTrackIds
+                    IconButton(onClick = { onToggleFavorite(currentTrackId) }) {
+                        Text(
+                            if (isFav) "♥" else "♡",
+                            color = if (isFav) accent else secondaryText,
+                            fontSize = 24.sp
+                        )
+                    }
+                }
+
+                TextButton(
+                    onClick = {
+                        val nextSpeed = when {
+                            playbackSpeed < 0.9f -> 1.0f
+                            playbackSpeed < 1.15f -> 1.25f
+                            playbackSpeed < 1.4f -> 1.5f
+                            else -> 0.8f
+                        }
+                        playbackSpeed = nextSpeed
+                        controller.setPlaybackSpeed(nextSpeed)
+                    },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        "${playbackSpeed}x",
+                        color = if (playbackSpeed != 1.0f) accent else secondaryText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                IconButton(
+                    onClick = { showSongInfo = true },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Text("ⓘ", color = secondaryText, fontSize = 18.sp)
+                }
             }
 
             Spacer(Modifier.height(22.dp))
@@ -596,6 +659,40 @@ fun NowPlayingScreen(
             )
 
             Spacer(Modifier.height(25.dp))
+        }
+
+        if (showSongInfo) {
+            AlertDialog(
+                onDismissRequest = { showSongInfo = false },
+                containerColor = panelBackground,
+                title = {
+                    Text("Track details", color = primaryText, fontWeight = FontWeight.SemiBold)
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Title: $title", color = primaryText, fontSize = 13.sp)
+                        Text("Artist: $artist", color = secondaryText, fontSize = 13.sp)
+                        if (currentAlbum.isNotBlank()) {
+                            Text("Album: $currentAlbum", color = secondaryText, fontSize = 13.sp)
+                        }
+                        Text(
+                            "Duration: ${formatNowPlayingDuration(duration)}",
+                            color = secondaryText,
+                            fontSize = 13.sp
+                        )
+                        Text(
+                            "Playback speed: ${playbackSpeed}x",
+                            color = secondaryText,
+                            fontSize = 13.sp
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showSongInfo = false }) {
+                        Text("Close", color = accent)
+                    }
+                }
+            )
         }
     }
 }

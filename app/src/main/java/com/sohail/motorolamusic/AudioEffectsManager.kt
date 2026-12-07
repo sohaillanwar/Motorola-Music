@@ -10,8 +10,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.UUID
 import kotlin.math.roundToInt
+
+data class CustomEqPreset(
+    val name: String,
+    val bandLevels: List<Int>,
+)
 
 class AudioEffectsManager(
     context: Context,
@@ -44,6 +51,43 @@ class AudioEffectsManager(
             } catch (_: Exception) {
                 false
             }
+        }
+
+        fun computeFallbackDelta(
+            freqHz: Int,
+            maxLift: Float,
+            bassFallbackActive: Boolean,
+            bassStrength: Int,
+            virtualizerFallbackActive: Boolean,
+            virtualizerStrength: Int,
+        ): Int {
+            if (maxLift <= 0f) return 0
+            var delta = 0
+
+            if (bassFallbackActive) {
+                val bassWeight = when {
+                    freqHz in 1..120 -> 0.65f
+                    freqHz in 121..300 -> 0.30f
+                    else -> 0f
+                }
+                if (bassWeight > 0f) {
+                    delta += ((bassStrength.coerceIn(0, 1000) / 1000f) * maxLift * bassWeight)
+                        .roundToInt()
+                }
+            }
+
+            if (virtualizerFallbackActive) {
+                val virtualWeight = when {
+                    freqHz in 121..600 -> -0.14f
+                    freqHz in 601..2000 -> 0.22f
+                    freqHz > 2000 -> 0.48f
+                    else -> 0.08f
+                }
+                delta += ((virtualizerStrength.coerceIn(0, 1000) / 1000f) * maxLift * virtualWeight)
+                    .roundToInt()
+            }
+
+            return delta
         }
     }
 
@@ -282,30 +326,14 @@ class AudioEffectsManager(
 
         val freqHz = getCenterFrequency(band) / 1000
         val maxLift = range[1].coerceAtLeast(0).toFloat()
-        var delta = 0
-
-        if (isBassBoostUsingEqFallback && isBassBoostEnabled) {
-            val bassWeight = when {
-                freqHz in 1..120 -> 0.65f
-                freqHz in 121..300 -> 0.30f
-                else -> 0f
-            }
-            if (bassWeight > 0f) {
-                delta += ((bassStrength.coerceIn(0, 1000) / 1000f) * maxLift * bassWeight)
-                    .roundToInt()
-            }
-        }
-
-        if (isVirtualizerUsingEqFallback && isVirtualizerEnabled) {
-            val virtualWeight = when {
-                freqHz in 121..600 -> -0.14f
-                freqHz in 601..2000 -> 0.22f
-                freqHz > 2000 -> 0.48f
-                else -> 0.08f
-            }
-            delta += ((virtualizerStrength.coerceIn(0, 1000) / 1000f) * maxLift * virtualWeight)
-                .roundToInt()
-        }
+        val delta = computeFallbackDelta(
+            freqHz = freqHz,
+            maxLift = maxLift,
+            bassFallbackActive = isBassBoostUsingEqFallback && isBassBoostEnabled,
+            bassStrength = bassStrength,
+            virtualizerFallbackActive = isVirtualizerUsingEqFallback && isVirtualizerEnabled,
+            virtualizerStrength = virtualizerStrength,
+        )
 
         return (baseLevel + delta).coerceIn(range[0], range[1])
     }
@@ -547,6 +575,66 @@ class AudioEffectsManager(
     fun saveSelectedPreset(name: String) {
         preferences.edit {
             putString("selected_preset", name)
+        }
+    }
+
+    fun getCustomPresets(): List<CustomEqPreset> {
+        val raw = preferences.getString("custom_presets_json", "[]") ?: "[]"
+        val result = mutableListOf<CustomEqPreset>()
+        try {
+            val array = JSONArray(raw)
+            for (i in 0 until array.length()) {
+                val obj = array.optJSONObject(i) ?: continue
+                val name = obj.optString("name", "").trim()
+                if (name.isBlank()) continue
+                val levelsJson = obj.optJSONArray("levels") ?: continue
+                val levels = List(levelsJson.length()) { idx -> levelsJson.optInt(idx, 0) }
+                result.add(CustomEqPreset(name = name, bandLevels = levels))
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        return result
+    }
+
+    fun saveCustomPreset(name: String, bandLevels: List<Int>): Boolean {
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) return false
+
+        val existing = getCustomPresets().filterNot {
+            it.name.equals(cleanName, ignoreCase = true)
+        }.toMutableList()
+        existing.add(CustomEqPreset(name = cleanName, bandLevels = bandLevels))
+
+        writeCustomPresets(existing)
+        saveSelectedPreset(cleanName)
+        return true
+    }
+
+    fun deleteCustomPreset(name: String) {
+        val updated = getCustomPresets().filterNot {
+            it.name.equals(name, ignoreCase = true)
+        }
+        writeCustomPresets(updated)
+        if (selectedPreset.equals(name, ignoreCase = true)) {
+            saveSelectedPreset("Custom")
+        }
+    }
+
+    private fun writeCustomPresets(presets: List<CustomEqPreset>) {
+        val array = JSONArray()
+        presets.forEach { preset ->
+            val levels = JSONArray()
+            preset.bandLevels.forEach { levels.put(it) }
+            array.put(
+                JSONObject().apply {
+                    put("name", preset.name)
+                    put("levels", levels)
+                },
+            )
+        }
+        preferences.edit {
+            putString("custom_presets_json", array.toString())
         }
     }
 

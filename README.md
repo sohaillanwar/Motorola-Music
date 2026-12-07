@@ -9,10 +9,10 @@ Built with **Kotlin**, **Jetpack Compose**, and **AndroidX Media3**.
 [![Android](https://img.shields.io/badge/Android-API%2024%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
-[![Release](https://img.shields.io/github/v/release/sohaillanwar/Motorola-Music?color=B58CFF)](https://github.com/sohaillanwar/Motorola-Music/releases/tag/v1.0.0)
+[![Release](https://img.shields.io/github/v/release/sohaillanwar/Motorola-Music?color=B58CFF)](https://github.com/sohaillanwar/Motorola-Music/releases)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-**[Source code](https://github.com/sohaillanwar/Motorola-Music) · [Download APK (v1.0.0)](https://github.com/sohaillanwar/Motorola-Music/releases/tag/v1.0.0) · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/sohaillanwar/Motorola-Music/issues/new?template=bug_report.md)**
+**[Source code](https://github.com/sohaillanwar/Motorola-Music) · [Releases](https://github.com/sohaillanwar/Motorola-Music/releases) · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/sohaillanwar/Motorola-Music/issues/new?template=bug_report.md)**
 
 
 ---
@@ -54,11 +54,11 @@ These screenshots show the Motorola Music app running on an Android device.
 
 ## Features
 
-- **Local music library** — scan and browse tracks stored on the device with fast sorting (Recently Played, Recently Added, Name A–Z / Z–A, Duration shortest/longest).
-- **Library organization** — browse tracks, albums, artists, and playlists with full Android Back button navigation across screens.
-- **Playback experience** — background playback, Now Playing screen, queue, system media controls, and automatic restoration of your last song, queue, position, shuffle, and repeat mode on reopen.
-- **Audio customization** — equalizer presets and frequency bands, bass boost, and virtualizer with automatic audio-session EQ fallback on devices with effect-session limits.
-- **Listening tools** — audio visualizer, crossfade settings, and sleep timer.
+- **Local music library** — scan and browse tracks stored on the device with fast sorting (Recently Played, Recently Added, Name A–Z / Z–A, Duration shortest/longest) and swipe-enabled MiniPlayer controls.
+- **Library organization** — browse tracks, albums, artists, device folders, custom playlists, and Favorites (`♥`) with dedicated collection detail views and full Android Back navigation.
+- **Playback experience** — background playback, Now Playing screen with speed control (`0.8x`–`1.5x`) and track details, interactive queue (reorder, Play Next, Add to Queue, Save as Playlist), system media controls, and automatic restoration of your last song, queue, position, shuffle, and repeat mode on reopen.
+- **Audio customization** — equalizer presets (built-in and saved custom presets) and frequency bands, bass boost, and virtualizer with automatic audio-session EQ fallback on devices with effect-session limits.
+- **Listening tools** — audio visualizer, crossfade settings, and live sleep timer badge.
 - **Personalization** — light and dark appearance modes.
 - **Library management** — remove tracks from the in-app library or request device deletion through Android's confirmation flow.
 
@@ -69,7 +69,7 @@ Feature availability may vary by Android version, device hardware, audio-effect 
 | Property | Value |
 |---|---|
 | Application ID | `com.sohail.motorolamusic` |
-| Project version | `1.0` (`versionCode 1`) |
+| Project version | `2.0` (`versionCode 2`) |
 | Minimum Android version | Android 7.0 (API 24) |
 | Compile / target SDK | 37 / 37 |
 | Main language | Kotlin |
@@ -79,9 +79,9 @@ Feature availability may vary by Android version, device hardware, audio-effect 
 
 ## Download and install
 
-Download the signed release APK from **[Motorola Music v1.0.0](https://github.com/sohaillanwar/Motorola-Music/releases/tag/v1.0.0)** on GitHub Releases.
+Download the latest signed release APK from **[Motorola Music Releases](https://github.com/sohaillanwar/Motorola-Music/releases)** on GitHub.
 
-1. Download `app-release.apk` (`4.13 MiB`) to your Android device.
+1. Download `app-release.apk` to your Android device.
 2. Open the downloaded file.
 3. If Android prompts, allow installation from the browser or file manager used to open the APK.
 4. Review the permission prompts and complete installation.
@@ -90,8 +90,8 @@ Download the signed release APK from **[Motorola Music v1.0.0](https://github.co
 
 | Checksum / Fingerprint | Value |
 |---|---|
-| APK SHA-256 | `3adccc3756536d75d5ca34fa80ebfec5f0b59364c9ff0470ee7ef240ba85217b` |
 | Signing Certificate SHA-256 | `438e3d3a2bc5ebfab2fc7fd34bc88e9a7c40504ff7293e6d8b6872496c390efc` |
+| APK SHA-256 | Listed on each [GitHub Release](https://github.com/sohaillanwar/Motorola-Music/releases) page |
 
 Only install APKs downloaded from the official repository releases. Sideloaded applications may display a standard Android security prompt.
 

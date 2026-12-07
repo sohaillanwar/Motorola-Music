@@ -2,6 +2,23 @@
 
 All notable changes to **Motorola Music** are documented in this file.
 
+## [2.0.0] - 2026-12-07
+
+### Added
+- **Favorites & Rich Track Actions**: Added persistent Favorites (`♥`) across Library, Now Playing, and Playlists, plus **Play Next**, **Add to Queue**, **Add to Playlist**, and **Add/Remove Favorites** in the song options menu.
+- **Album, Artist & Folder Detail Views**: Added a **Folders** browser alongside Albums and Artists, plus dedicated collection detail screens with **Play All**, **Shuffle**, and per-track actions.
+- **Interactive Queue & Playlists**: Added up/down reordering and **Save Queue as Playlist** in `QueueScreen`, plus playlist renaming, song reordering, and live search in *ADD SONGS* in `PlaylistScreen`.
+- **Now Playing Enhancements**: Added playback speed control (`0.8x`–`1.5x`), Favorites toggle, and a **Track details** dialog, plus MiniPlayer progress indicator and horizontal swipe-to-skip gestures.
+- **Custom Equalizer Presets**: Added saving and deleting user-defined EQ presets in `EqualizerScreen` and `AudioEffectsManager`.
+- **Live Sleep Timer Badge**: Header `TIMER` button now displays the remaining countdown in real time while active.
+- **Unit Tests**: Added `MotorolaMusicUnitTest` covering library sorting option resolution and audio EQ fallback contour math.
+
+### Changed
+- Bumped application version to `2.0` (`versionCode = 2`).
+- Routed top **Albums** and **Artists** tabs directly to their matching Explore sections and updated crossfade settings description.
+
+---
+
 ## [1.0.0] - 2026-12-07
 
 ### Added
@@ -14,14 +31,10 @@ All notable changes to **Motorola Music** are documented in this file.
 - **Idle Playback Resume**: Prepared `Player.STATE_IDLE` media items automatically before playback when resuming a restored queue.
 
 ### Performance
-- **Fast UI & Playback Responsiveness**:
-  - Cached equalizer band metadata in `AudioEffectsManager` to eliminate repeated Binder IPC calls during slider updates and recomposition.
-  - Offloaded queue and recently-played JSON serialization to dedicated background executors with queue-signature deduplication.
-  - Scoped `PlaybackService` monitor ticks and `NowPlayingScreen` progress polling to active playback.
-  - Memoized media item queues, filtered track/album/artist lists, `O(1)` playlist track lookups, and `QueueScreen` event filtering.
+- Cached equalizer band metadata in `AudioEffectsManager` to eliminate repeated Binder IPC calls during slider updates and recomposition.
+- Offloaded queue and recently-played JSON serialization to dedicated background executors with queue-signature deduplication.
+- Scoped `PlaybackService` monitor ticks and `NowPlayingScreen` progress polling to active playback.
+- Memoized media item queues, filtered track/album/artist lists, `O(1)` playlist track lookups, and `QueueScreen` event filtering.
 
-### Core App Features
-- Offline local music scanner and Media3 / ExoPlayer background playback service with lock-screen and Bluetooth media controls.
-- Playlists, Albums & Artists explorer, Play Queue, 5+ band Equalizer with presets, Bass Boost, Virtualizer, Audio Visualizer, Crossfade settings, Sleep Timer, and AMOLED Dark / Light themes.
-
+[2.0.0]: https://github.com/sohaillanwar/Motorola-Music/releases/tag/v2.0.0
 [1.0.0]: https://github.com/sohaillanwar/Motorola-Music/releases/tag/v1.0.0

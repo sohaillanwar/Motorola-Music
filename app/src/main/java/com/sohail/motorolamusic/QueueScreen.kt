@@ -39,7 +39,8 @@ private data class QueueEntry(
 fun QueueScreen(
     controller: MediaController,
     onBack: () -> Unit,
-    isDarkTheme: Boolean = true
+    isDarkTheme: Boolean = true,
+    playlistRepository: PlaylistRepository? = null
 ) {
     BackHandler {
         onBack()
@@ -85,6 +86,14 @@ fun QueueScreen(
 
     var showClearDialog by remember {
         mutableStateOf(false)
+    }
+
+    var showSavePlaylistDialog by remember {
+        mutableStateOf(false)
+    }
+
+    var savePlaylistName by remember {
+        mutableStateOf("")
     }
 
     fun refreshQueue() {
@@ -182,6 +191,23 @@ fun QueueScreen(
             }
 
             Spacer(Modifier.weight(1f))
+
+            if (playlistRepository != null) {
+                TextButton(
+                    onClick = {
+                        savePlaylistName = ""
+                        showSavePlaylistDialog = true
+                    },
+                    enabled = queueEntries.isNotEmpty()
+                ) {
+                    Text(
+                        "SAVE",
+                        color = if (queueEntries.isNotEmpty()) accent else secondaryText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
 
             TextButton(
                 onClick = {
@@ -389,24 +415,110 @@ fun QueueScreen(
                             }
                         }
 
+                        // Move song up/down in queue.
+                        if (queueEntries.size > 1) {
+                            IconButton(
+                                onClick = {
+                                    if (entry.index > 0) {
+                                        controller.moveMediaItem(entry.index, entry.index - 1)
+                                        refreshQueue()
+                                    }
+                                },
+                                enabled = entry.index > 0,
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Text(
+                                    "↑",
+                                    color = if (entry.index > 0) accent else secondaryText.copy(alpha = 0.35f),
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    if (entry.index < queueEntries.lastIndex) {
+                                        controller.moveMediaItem(entry.index, entry.index + 1)
+                                        refreshQueue()
+                                    }
+                                },
+                                enabled = entry.index < queueEntries.lastIndex,
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Text(
+                                    "↓",
+                                    color = if (entry.index < queueEntries.lastIndex) accent else secondaryText.copy(alpha = 0.35f),
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
                         // Remove song.
                         IconButton(
                             onClick = {
                                 controller.removeMediaItem(entry.index)
                                 refreshQueue()
                             },
-                            modifier = Modifier.size(38.dp)
+                            modifier = Modifier.size(34.dp)
                         ) {
                             Text(
                                 "×",
                                 color = secondaryText,
-                                fontSize = 25.sp
+                                fontSize = 24.sp
                             )
                         }
                     }
                 }
             }
         }
+    }
+
+    if (showSavePlaylistDialog && playlistRepository != null) {
+        AlertDialog(
+            onDismissRequest = { showSavePlaylistDialog = false },
+            containerColor = cardBackground,
+            title = {
+                Text(
+                    "Save queue as playlist",
+                    color = primaryText,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                OutlinedTextField(
+                    value = savePlaylistName,
+                    onValueChange = { savePlaylistName = it },
+                    singleLine = true,
+                    label = { Text("Playlist name") },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = primaryText,
+                        unfocusedTextColor = primaryText,
+                        focusedBorderColor = accent,
+                        unfocusedBorderColor = secondaryText,
+                        focusedLabelColor = accent,
+                        unfocusedLabelColor = secondaryText
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = savePlaylistName.isNotBlank(),
+                    onClick = {
+                        val ids = queueEntries.mapNotNull { it.mediaItem.mediaId.toLongOrNull() }
+                        playlistRepository.createPlaylistWithTracks(savePlaylistName.trim(), ids)
+                        showSavePlaylistDialog = false
+                    }
+                ) {
+                    Text("Save", color = accent, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSavePlaylistDialog = false }) {
+                    Text("Cancel", color = secondaryText)
+                }
+            }
+        )
     }
 
     // Clear queue confirmation.
