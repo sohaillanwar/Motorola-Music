@@ -99,7 +99,7 @@ Feature availability may vary by Android version, device hardware, audio-effect 
 | Property | Value |
 |---|---|
 | Application ID | `com.sohail.motorolamusic` |
-| Project version | `2.0` (`versionCode 2`) |
+| Project version | `2.0.2` (`versionCode 3`) |
 | Minimum Android version | Android 7.0 (API 24) |
 | Compile / target SDK | 37 / 37 |
 | Main language | Kotlin |

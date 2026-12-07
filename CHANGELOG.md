@@ -2,6 +2,11 @@
 
 All notable changes to **Motorola Music** are documented in this file.
 
+## [2.0.2] - 2026-12-07
+
+### Fixed
+- **Release Startup Crash (R8)**: Removed experimental `packageScope` gradual R8 scoping (`androidx.**`, `kotlin.**`, `kotlinx.**`) and enabled full-app R8 optimization (`optimization { enable = true }`) in `app/build.gradle.kts`, fixing the `IllegalAccessError` crash on release APK launch (`kotlin.sequences` cross-package visibility mismatch).
+
 ## [2.0.1] - 2026-12-07
 
 ### Added
@@ -51,6 +56,7 @@ All notable changes to **Motorola Music** are documented in this file.
 - Scoped `PlaybackService` monitor ticks and `NowPlayingScreen` progress polling to active playback.
 - Memoized media item queues, filtered track/album/artist lists, `O(1)` playlist track lookups, and `QueueScreen` event filtering.
 
+[2.0.2]: https://github.com/sohaillanwar/Motorola-Music/releases/tag/v2.0.2
 [2.0.1]: https://github.com/sohaillanwar/Motorola-Music/releases/tag/v2.0.1
 [2.0.0]: https://github.com/sohaillanwar/Motorola-Music/releases/tag/v2.0.0
 [1.0.0]: https://github.com/sohaillanwar/Motorola-Music/releases/tag/v1.0.0
