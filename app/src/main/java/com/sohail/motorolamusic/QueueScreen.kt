@@ -68,7 +68,7 @@ fun QueueScreen(
     val accent = accentColor
 
     val cardBackground = if (isDarkTheme) {
-        Color(0xFF100F17)
+        Color(0xFF09090D)
     } else {
         Color.White
     }
@@ -351,8 +351,8 @@ fun QueueScreen(
                                 .background(
                                     Brush.linearGradient(
                                         listOf(
-                                            Color(0xFF493263),
-                                            Color(0xFF17121F)
+                                            accent.copy(alpha = 0.28f),
+                                            Color(0xFF09090D)
                                         )
                                     )
                                 ),

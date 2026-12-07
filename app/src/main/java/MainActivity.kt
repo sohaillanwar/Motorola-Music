@@ -70,7 +70,9 @@ import com.sohail.motorolamusic.ui.theme.LightTextSecondary
 import com.sohail.motorolamusic.ui.theme.MotorolaMusicTheme
 import com.sohail.motorolamusic.ui.theme.VioletDark
 import com.sohail.motorolamusic.ui.theme.VioletLight
+import com.sohail.motorolamusic.ui.theme.onAccentColor
 import com.sohail.motorolamusic.ui.theme.resolveDarkTheme
+import android.graphics.drawable.ColorDrawable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -247,11 +249,15 @@ fun MotorolaMusicApp(controller: MediaController?) {
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
+            window.setBackgroundDrawable(ColorDrawable(pageBackground.toArgb()))
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 @Suppress("DEPRECATION")
                 window.statusBarColor = pageBackground.toArgb()
                 @Suppress("DEPRECATION")
                 window.navigationBarColor = pageBackground.toArgb()
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
             }
             val insetsController = WindowCompat.getInsetsController(window, view)
             insetsController.isAppearanceLightStatusBars = !isDarkTheme
@@ -441,6 +447,62 @@ fun MotorolaMusicApp(controller: MediaController?) {
     ) { granted ->
         permissionGranted = granted
         if (granted) scanMusic()
+    }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val success = withContext(Dispatchers.IO) {
+                    try {
+                        val json = playlistRepository.exportLibraryJson(favoriteTrackIds)
+                        context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use {
+                            it.write(json)
+                        }
+                        true
+                    } catch (_: Exception) {
+                        false
+                    }
+                }
+                Toast.makeText(
+                    context,
+                    if (success) "Playlists & favorites exported" else "Failed to export backup",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    try {
+                        val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use {
+                            it.readText()
+                        } ?: return@withContext null
+                        playlistRepository.importLibraryJson(raw) { ids ->
+                            musicRepository.addFavorites(ids)
+                        }
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                if (result != null) {
+                    favoriteTrackIds = musicRepository.getFavoriteTrackIds()
+                    Toast.makeText(
+                        context,
+                        "Imported ${result.first} playlists and ${result.second} favorites",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    Toast.makeText(context, "Invalid backup file", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     LaunchedEffect(permissionGranted) {
@@ -640,6 +702,12 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                 recentlyPlayedMap = emptyMap()
                                 Toast.makeText(context, "Recently played history cleared", Toast.LENGTH_SHORT).show()
                             },
+                            onExportBackup = {
+                                exportBackupLauncher.launch("motorola-music-backup.json")
+                            },
+                            onImportBackup = {
+                                importBackupLauncher.launch(arrayOf("application/json", "*/*"))
+                            },
                             onBack = { showSettings = false }
                         )
                     }
@@ -794,7 +862,9 @@ fun MotorolaMusicApp(controller: MediaController?) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(pageSurface, RoundedCornerShape(14.dp))
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(pageSurface)
+                                    .border(1.dp, divider, RoundedCornerShape(14.dp))
                                     .padding(horizontal = 4.dp, vertical = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -818,9 +888,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                 onValueChange = { search = it },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(51.dp)
-                                    .clip(RoundedCornerShape(15.dp))
-                                    .background(pageSurface),
+                                    .height(51.dp),
                                 placeholder = {
                                     Text(
                                         "Search songs, artists, albums",
@@ -834,7 +902,9 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                 singleLine = true,
                                 shape = RoundedCornerShape(15.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = accent.copy(alpha = 0.6f),
+                                    focusedContainerColor = pageSurface,
+                                    unfocusedContainerColor = pageSurface,
+                                    focusedBorderColor = accent.copy(alpha = 0.65f),
                                     unfocusedBorderColor = divider,
                                     focusedTextColor = primaryText,
                                     unfocusedTextColor = primaryText,
@@ -1072,10 +1142,9 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 7.dp, bottom = 5.dp)
-                                    .background(
-                                        pageSurface,
-                                        RoundedCornerShape(20.dp)
-                                    )
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(pageSurface)
+                                    .border(1.dp, divider, RoundedCornerShape(20.dp))
                                     .padding(5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -1826,7 +1895,7 @@ private fun MiniPlayer(
             ) {
                 Text(
                     if (isPlaying) "Ⅱ" else "▶",
-                    color = Color.White,
+                    color = onAccentColor(accent),
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -1927,7 +1996,7 @@ private fun EmptyLibrary(
                 onClick = onClick,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = accent,
-                    contentColor = Color.White
+                    contentColor = onAccentColor(accent)
                 )
             ) {
                 Text(buttonText)

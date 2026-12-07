@@ -117,7 +117,7 @@ fun VisualizerScreen(
     }
 
     val cardColor = if (isDarkTheme) {
-        Color(0xFF100F17)
+        Color(0xFF09090D)
     } else {
         Color.White
     }

@@ -225,7 +225,7 @@ fun EqualizerScreen(
         Spacer(Modifier.height(20.dp))
 
         if (manager == null) {
-            GlassPanel(isDarkTheme = isDarkTheme) {
+            GlassPanel(isDarkTheme = isDarkTheme, accentColor = accentColor) {
                 Text(
                     "Audio effects are not available yet. Start playing a song, then reopen Audio Studio.",
                     color = primaryText,
@@ -246,7 +246,7 @@ fun EqualizerScreen(
                     .verticalScroll(rememberScrollState())
             ) {
                 // Equalizer master control
-                GlassPanel(isDarkTheme = isDarkTheme) {
+                GlassPanel(isDarkTheme = isDarkTheme, accentColor = accentColor) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -327,14 +327,11 @@ fun EqualizerScreen(
                                 },
                                 shape = RoundedCornerShape(14.dp),
                                 color = when {
-                                    selected && isDarkTheme ->
-                                        Color(0xFF493263)
-
                                     selected ->
-                                        Color(0xFFE8DDF7)
+                                        accentColor.copy(alpha = if (isDarkTheme) 0.22f else 0.16f)
 
                                     isDarkTheme ->
-                                        Color(0xFF1B1723)
+                                        Color(0xFF09090D)
 
                                     else ->
                                         Color.White
@@ -396,9 +393,8 @@ fun EqualizerScreen(
                                 onClick = { applyCustomPreset(custom) },
                                 shape = RoundedCornerShape(14.dp),
                                 color = when {
-                                    selected && isDarkTheme -> Color(0xFF493263)
-                                    selected -> Color(0xFFE8DDF7)
-                                    isDarkTheme -> Color(0xFF1B1723)
+                                    selected -> accentColor.copy(alpha = if (isDarkTheme) 0.22f else 0.16f)
+                                    isDarkTheme -> Color(0xFF09090D)
                                     else -> Color.White
                                 },
                                 border = androidx.compose.foundation.BorderStroke(
@@ -450,7 +446,7 @@ fun EqualizerScreen(
 
                 Spacer(Modifier.height(10.dp))
 
-                GlassPanel(isDarkTheme = isDarkTheme) {
+                GlassPanel(isDarkTheme = isDarkTheme, accentColor = accentColor) {
                     if (bandCount == 0) {
                         Text(
                             "No equalizer bands are available for this audio session.",
@@ -524,7 +520,7 @@ fun EqualizerScreen(
                 Spacer(Modifier.height(18.dp))
 
                 // Bass Boost
-                GlassPanel(isDarkTheme = isDarkTheme) {
+                GlassPanel(isDarkTheme = isDarkTheme, accentColor = accentColor) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -599,7 +595,7 @@ fun EqualizerScreen(
                 Spacer(Modifier.height(14.dp))
 
                 // Virtualizer
-                GlassPanel(isDarkTheme = isDarkTheme) {
+                GlassPanel(isDarkTheme = isDarkTheme, accentColor = accentColor) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -679,7 +675,7 @@ fun EqualizerScreen(
     if (showSavePresetDialog && manager != null) {
         AlertDialog(
             onDismissRequest = { showSavePresetDialog = false },
-            containerColor = if (isDarkTheme) Color(0xFF1B1723) else Color.White,
+            containerColor = if (isDarkTheme) Color(0xFF09090D) else Color.White,
             title = {
                 Text("Save EQ preset", color = primaryText)
             },
@@ -729,6 +725,7 @@ fun EqualizerScreen(
 @Composable
 private fun GlassPanel(
     isDarkTheme: Boolean,
+    accentColor: Color = if (isDarkTheme) EqPurple else Color(0xFF7950B5),
     content: @Composable ColumnScope.() -> Unit
 ) {
     val panelShape = RoundedCornerShape(22.dp)
@@ -736,25 +733,25 @@ private fun GlassPanel(
     val panelBrush = if (isDarkTheme) {
         Brush.linearGradient(
             listOf(
-                Color(0xCC30243F),
-                Color(0xCC17131F),
-                Color(0xCC30243F)
+                accentColor.copy(alpha = 0.12f),
+                Color(0xFF09090D),
+                Color(0xFF09090D)
             )
         )
     } else {
         Brush.linearGradient(
             listOf(
                 Color(0xFFFFFFFF),
-                Color(0xFFF8F4FD),
-                Color(0xFFEFE8F8)
+                Color(0xFFF9F8FC),
+                accentColor.copy(alpha = 0.08f)
             )
         )
     }
 
     val borderColor = if (isDarkTheme) {
-        Color.White.copy(alpha = 0.15f)
+        accentColor.copy(alpha = 0.20f)
     } else {
-        Color(0xFFE1D6EF)
+        accentColor.copy(alpha = 0.18f)
     }
 
     Column(

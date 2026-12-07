@@ -67,7 +67,7 @@ fun MotorolaMusicTheme(
             background = AmoledBackground,
             surface = DarkSurface,
             surfaceVariant = DarkSurfaceVariant,
-            onPrimary = Color.Black,
+            onPrimary = onAccentColor(accentColor),
             onBackground = DarkTextPrimary,
             onSurface = DarkTextPrimary,
             onSurfaceVariant = DarkTextSecondary,

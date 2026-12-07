@@ -62,6 +62,7 @@ import com.sohail.motorolamusic.ui.theme.LightSurface
 import com.sohail.motorolamusic.ui.theme.LightSurfaceVariant
 import com.sohail.motorolamusic.ui.theme.LightTextPrimary
 import com.sohail.motorolamusic.ui.theme.LightTextSecondary
+import com.sohail.motorolamusic.ui.theme.onAccentColor
 
 private const val REPO_URL = "https://github.com/sohaillanwar/Motorola-Music"
 private const val DEV_GITHUB_URL = "https://github.com/sohaillanwar"
@@ -94,6 +95,8 @@ fun SettingsScreen(
     onRescanLibrary: () -> Unit,
     onRestoreHiddenTracks: () -> Unit,
     onClearRecentlyPlayed: () -> Unit,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
     onBack: () -> Unit,
 ) {
     BackHandler { onBack() }
@@ -272,7 +275,7 @@ fun SettingsScreen(
                             if (isSelected) {
                                 Text(
                                     "✓",
-                                    color = if (isDarkTheme) Color.Black else Color.White,
+                                    color = onAccentColor(swatchColor),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -471,6 +474,29 @@ fun SettingsScreen(
                 ) {
                     Text("Clear Recently Played History", fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = onExportBackup,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
+                    ) {
+                        Text("Export Backup", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    OutlinedButton(
+                        onClick = onImportBackup,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
+                    ) {
+                        Text("Import Backup", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
 
             // 4. DEVELOPER & APP DETAILS
@@ -507,7 +533,7 @@ fun SettingsScreen(
                     ) {
                         Text(
                             "SA",
-                            color = if (isDarkTheme) Color.Black else Color.White,
+                            color = onAccentColor(accent),
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                         )
@@ -665,8 +691,11 @@ private fun SettingsToggleRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
+                checkedThumbColor = onAccentColor(accent),
                 checkedTrackColor = accent,
+                uncheckedThumbColor = secondaryText,
+                uncheckedTrackColor = accent.copy(alpha = 0.08f),
+                uncheckedBorderColor = secondaryText.copy(alpha = 0.35f),
             ),
         )
     }

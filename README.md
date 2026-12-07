@@ -56,10 +56,10 @@ These screenshots show the Motorola Music app running on an Android device.
 
 - **Local music library** — scan and browse tracks stored on the device with fast sorting (Recently Played, Recently Added, Name A–Z / Z–A, Duration shortest/longest) and swipe-enabled MiniPlayer controls.
 - **Library organization** — browse tracks, albums, artists, device folders, custom playlists, and Favorites (`♥`) with dedicated collection detail views and full Android Back navigation.
-- **Playback experience** — background playback, Now Playing screen with speed control (`0.8x`–`1.5x`) and track details, interactive queue (reorder, Play Next, Add to Queue, Save as Playlist), system media controls, and automatic restoration of your last song, queue, position, shuffle, and repeat mode on reopen.
+- **Playback experience** — background playback, Now Playing screen with speed control (`0.8x`–`1.5x`), track details, and **Lyrics** viewer (synced `.lrc` tap-to-seek, embedded ID3/FLAC/OGG/M4A tags, sidecar `.lrc` lookup, and custom lyrics import/edit), interactive queue (reorder, Play Next, Add to Queue, Save as Playlist), system media controls, and automatic restoration of your last song, queue, position, shuffle, and repeat mode on reopen.
 - **Audio customization** — equalizer presets (built-in and saved custom presets) and frequency bands, bass boost, and virtualizer with automatic audio-session EQ fallback on devices with effect-session limits.
 - **Listening tools** — audio visualizer, crossfade settings, default playback speed, keep-screen-on toggle, and live sleep timer badge.
-- **Personalization & Settings** — System, AMOLED Dark, and Crisp Light themes with 5 selectable accent color palettes across the entire UI, ambient header glow toggle, minimum track duration filters, hidden-song restore, history cleanup, and a Developer & App Details section.
+- **Personalization & Settings** — System, true `#000000` AMOLED Dark, and Crisp Light themes with 5 selectable accent color palettes across the entire UI, ambient header glow toggle, minimum track duration filters, hidden-song restore, history cleanup, playlist/favorites backup export & import, and a Developer & App Details section.
 - **Library management** — remove tracks from the in-app library or request device deletion through Android's confirmation flow.
 
 Feature availability may vary by Android version, device hardware, audio-effect support, and granted permissions.

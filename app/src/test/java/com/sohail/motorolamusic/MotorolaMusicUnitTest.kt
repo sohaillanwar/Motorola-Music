@@ -117,4 +117,72 @@ class MotorolaMusicUnitTest {
             ),
         )
     }
+
+    @Test
+    fun lrcParser_parsesSyncedMultiTimestampAndFindsActiveLine() {
+        val raw = """
+            [ti:Sample Track]
+            [ar:Sohail]
+            [offset:500]
+            [00:10.00]First line
+            [00:15.50][00:30.00]Chorus line
+            [00:20.00]Verse line
+        """.trimIndent()
+
+        val parsed = LrcParser.parse(raw, LyricsSource.LOCAL_FILE)
+        assertTrue(parsed.isSynced)
+        assertEquals(LyricsSource.LOCAL_FILE, parsed.source)
+        assertEquals(4, parsed.lines.size)
+        assertEquals(9500L, parsed.lines[0].timestampMs)
+        assertEquals("First line", parsed.lines[0].text)
+        assertEquals(15000L, parsed.lines[1].timestampMs)
+        assertEquals("Chorus line", parsed.lines[1].text)
+        assertEquals(19500L, parsed.lines[2].timestampMs)
+        assertEquals(29500L, parsed.lines[3].timestampMs)
+
+        assertEquals(-1, LrcParser.findActiveLineIndex(parsed.lines, 5000L))
+        assertEquals(0, LrcParser.findActiveLineIndex(parsed.lines, 10000L))
+        assertEquals(1, LrcParser.findActiveLineIndex(parsed.lines, 16000L))
+        assertEquals(3, LrcParser.findActiveLineIndex(parsed.lines, 40000L))
+    }
+
+    @Test
+    fun lrcParser_handlesPlainTextLyricsWithoutTimestamps() {
+        val plain = "Line one\n\nLine two\nLine three"
+        val parsed = LrcParser.parse(plain, LyricsSource.EMBEDDED_TAG)
+        assertEquals(false, parsed.isSynced)
+        assertEquals(3, parsed.lines.size)
+        assertEquals(null, parsed.lines[0].timestampMs)
+        assertEquals("Line two", parsed.lines[1].text)
+    }
+
+    @Test
+    fun audioLyricsExtractor_extractsId3v2UsltUtf8Frame() {
+        val lyricsBody = "Hello AMOLED\nSynced spirit"
+        val framePayload = byteArrayOf(3) + // UTF-8
+            "eng".toByteArray(Charsets.ISO_8859_1) +
+            byteArrayOf(0) + // empty content descriptor
+            lyricsBody.toByteArray(Charsets.UTF_8)
+
+        val frameSize = framePayload.size
+        val frameHeader = "USLT".toByteArray(Charsets.ISO_8859_1) + byteArrayOf(
+            ((frameSize shr 24) and 0xFF).toByte(),
+            ((frameSize shr 16) and 0xFF).toByte(),
+            ((frameSize shr 8) and 0xFF).toByte(),
+            (frameSize and 0xFF).toByte(),
+            0, 0,
+        )
+        val tagPayload = frameHeader + framePayload
+        val tagSize = tagPayload.size
+        val id3Header = "ID3".toByteArray(Charsets.ISO_8859_1) + byteArrayOf(
+            3, 0, 0, // ID3v2.3
+            ((tagSize shr 21) and 0x7F).toByte(),
+            ((tagSize shr 14) and 0x7F).toByte(),
+            ((tagSize shr 7) and 0x7F).toByte(),
+            (tagSize and 0x7F).toByte(),
+        )
+        val fullBytes = id3Header + tagPayload
+        val extracted = AudioLyricsExtractor.extractFromStream(fullBytes.inputStream())
+        assertEquals(lyricsBody, extracted)
+    }
 }

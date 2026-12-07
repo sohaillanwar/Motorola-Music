@@ -144,6 +144,24 @@ class MusicRepository(private val context: Context) {
         return nowFavorite
     }
 
+    fun addFavorites(trackIds: Collection<Long>): Int {
+        if (trackIds.isEmpty()) return 0
+        val cache = ensureFavoriteIdsCache()
+        var added = 0
+        trackIds.forEach { id ->
+            if (id > 0L && cache.add(id)) {
+                added++
+            }
+        }
+        if (added > 0) {
+            val snapshot = cache.map { it.toString() }.toSet()
+            preferences.edit {
+                putStringSet("favorite_track_ids", snapshot)
+            }
+        }
+        return added
+    }
+
     private fun ensureRecentlyPlayedCache(): ConcurrentHashMap<Long, Long> {
         recentlyPlayedCache?.let { return it }
 

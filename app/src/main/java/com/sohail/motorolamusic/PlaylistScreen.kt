@@ -37,8 +37,8 @@ fun PlaylistScreen(
     onToggleFavorite: ((Long) -> Unit)? = null
 ) {
     val background = if (isDarkTheme) Color(0xFF000000) else Color(0xFFF5F4F9)
-    val surface = if (isDarkTheme) Color(0xFF100F17) else Color.White
-    val secondarySurface = if (isDarkTheme) Color(0xFF191723) else Color(0xFFEBE9F2)
+    val surface = if (isDarkTheme) Color(0xFF09090D) else Color.White
+    val secondarySurface = if (isDarkTheme) Color(0xFF13121A) else Color(0xFFEBE9F2)
     val primaryText = if (isDarkTheme) Color.White else Color(0xFF1B1924)
     val muted = if (isDarkTheme) Color(0xFFA19BAF) else Color(0xFF6A6678)
     val accent = accentColor
