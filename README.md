@@ -25,7 +25,9 @@ Motorola Music is an Android music player designed around a clean interface and 
 
 ## Screenshots
 
-These screenshots show Motorola Music v2.0 running on an Android device.
+These screenshots show Motorola Music v2.0 running on an Android device and on Android Auto (Desktop Head Unit).
+
+### Mobile
 
 <div align="center">
   <table>
@@ -58,11 +60,33 @@ These screenshots show Motorola Music v2.0 running on an Android device.
   </table>
 </div>
 
+### Android Auto
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <img src="docs/screenshots/Screenshot%202026-12-07%20152640.png" alt="Motorola Music on Android Auto Now Playing" width="260" />
+        <br /><strong>Android Auto · Now Playing</strong>
+      </td>
+      <td align="center">
+        <img src="docs/screenshots/Screenshot%202026-12-07%20152651.png" alt="Motorola Music Android Auto Browse" width="260" />
+        <br /><strong>Android Auto · Library Browse</strong>
+      </td>
+      <td align="center">
+        <img src="docs/screenshots/Screenshot%202026-12-07%20152711.png" alt="Motorola Music Android Auto In-Car Playback" width="260" />
+        <br /><strong>Android Auto · In-Car Playback</strong>
+      </td>
+    </tr>
+  </table>
+</div>
+
 ## Features
 
-- **Local music library** — scan and browse tracks stored on the device with fast sorting (Recently Played, Recently Added, Name A–Z / Z–A, Duration shortest/longest) and swipe-enabled MiniPlayer controls.
+- **Local music library** — Room-backed `MediaStore` cache with debounced background sync, fast sorting (Recently Played, Recently Added, Name A–Z / Z–A, Duration shortest/longest), and swipe-enabled MiniPlayer controls.
+- **Android Auto support** — `MediaLibraryService` integration with an in-car browse tree (**All Songs**, **Albums** grid, **Artists**, **Playlists**, **Favorites**), voice & text search, and car-sized embedded album artwork.
 - **Library organization** — browse tracks, albums, artists, device folders, custom playlists, and Favorites (`♥`) with dedicated collection detail views and full Android Back navigation.
-- **Playback experience** — background playback, Now Playing screen with speed control (`0.8x`–`1.5x`), track details, and **Lyrics** viewer (synced `.lrc` tap-to-seek, embedded ID3/FLAC/OGG/M4A tags, sidecar `.lrc` lookup, and custom lyrics import/edit), interactive queue (reorder, Play Next, Add to Queue, Save as Playlist), system media controls, and automatic restoration of your last song, queue, position, shuffle, and repeat mode on reopen.
+- **Playback experience** — background playback with dual-ExoPlayer crossfade (`CrossfadeController`), Now Playing screen with speed control (`0.8x`–`1.5x`), track details, and **Lyrics** viewer (synced `.lrc` tap-to-seek, embedded ID3/FLAC/OGG/M4A tags, sidecar `.lrc` lookup, and custom lyrics import/edit), interactive queue (reorder, Play Next, Add to Queue, Save as Playlist), system media controls, and automatic restoration of your last song, queue, position, shuffle, and repeat mode on reopen.
 - **Audio customization** — equalizer presets (built-in and saved custom presets) and frequency bands, bass boost, and virtualizer with automatic audio-session EQ fallback on devices with effect-session limits.
 - **Listening tools** — audio visualizer, crossfade settings, default playback speed, keep-screen-on toggle, and live sleep timer badge.
 - **Personalization & Settings** — System, true `#000000` AMOLED Dark, and Crisp Light themes with 5 selectable accent color palettes across the entire UI, ambient header glow toggle, minimum track duration filters, hidden-song restore, history cleanup, playlist/favorites backup export & import, and a Developer & App Details section.
@@ -151,7 +175,7 @@ app/build/outputs/apk/debug/app-debug.apk
 ./gradlew test
 ```
 
-Instrumented tests can be run with `connectedAndroidTest` when an emulator or physical Android device is connected.
+Instrumented tests (including Jetpack Compose UI tests and Android Auto `MediaBrowser` service tests) can be run with `connectedAndroidTest` when an emulator or physical Android device is connected.
 
 ## Project structure
 
@@ -161,10 +185,14 @@ Instrumented tests can be run with `connectedAndroidTest` when an emulator or ph
 │   └── src/
 │       ├── main/
 │       │   ├── java/com/sohail/motorolamusic/
+│       │   │   ├── audio/          # CrossfadeController
+│       │   │   ├── data/local/     # Room TrackEntity, TrackDao, MusicDatabase
+│       │   │   └── ui/             # components, navigation, state, viewmodel
 │       │   ├── res/
+│       │   │   └── xml/automotive_app_desc.xml
 │       │   └── AndroidManifest.xml
-│       ├── test/
-│       └── androidTest/
+│       ├── test/                   # Unit tests (sorting, lyrics, PlaybackStateStore)
+│       └── androidTest/            # Compose UI & Android Auto MediaBrowser tests
 ├── gradle/
 │   ├── libs.versions.toml
 │   └── wrapper/
@@ -182,8 +210,9 @@ Instrumented tests can be run with `connectedAndroidTest` when an emulator or ph
 
 - Kotlin
 - Jetpack Compose and Material 3
-- AndroidX Media3 (ExoPlayer and MediaSession)
-- Kotlin Coroutines
+- AndroidX Media3 (ExoPlayer, MediaSession, and MediaLibraryService for Android Auto)
+- Room Database + KSP
+- Kotlin Coroutines & StateFlow
 - AndroidX Lifecycle and ViewModel
 - Coil for Compose image loading
 - Gradle Kotlin DSL and version catalogs

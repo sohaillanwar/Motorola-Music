@@ -2,6 +2,18 @@
 
 All notable changes to **Motorola Music** are documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Android Auto Support**: Upgraded `PlaybackService` to `MediaLibraryService` with `automotive_app_desc.xml`, browsable media tree (All Songs, Albums grid, Artists, Playlists, Favorites), voice/search resolution (`onSearch`, `onGetSearchResult`, `onSetMediaItems`), and car-sized embedded artwork caching.
+- **Room Database Cache**: Added `MusicDatabase`, `TrackEntity`, and `TrackDao` (via KSP) with debounced `ContentObserver` synchronization against `MediaStore`.
+- **UI & Instrumentation Tests**: Added `MiniPlayerTest`, `QueueScreenTest`, and `PlaybackServiceBrowseTest`, plus expanded unit tests (`MusicRepositorySortTest`, `LyricsParserTest`, `PlaybackStateStoreTest`).
+- **Android Auto Screenshots**: Added Desktop Head Unit (DHU) screenshots in `docs/screenshots/` and updated `README.md`.
+
+### Changed
+- **MVVM Architecture**: Moved `MainActivity` into `com.sohail.motorolamusic` and extracted `PlayerViewModel`, `LibraryViewModel`, `PlayerUiState`, `LibraryUiState`, `MusicNavGraph`, and `MiniPlayer`.
+- **Crossfade Extraction**: Moved dual-`ExoPlayer` crossfade ramping out of `PlaybackService` into `audio/CrossfadeController.kt`.
+
 ## [2.0.0] - 2026-12-07
 
 ### Added
