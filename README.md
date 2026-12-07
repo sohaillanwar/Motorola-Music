@@ -9,9 +9,10 @@ Built with **Kotlin**, **Jetpack Compose**, and **AndroidX Media3**.
 [![Android](https://img.shields.io/badge/Android-API%2024%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
+[![Release](https://img.shields.io/github/v/release/sohaillanwar/Motorola-Music?color=B58CFF)](https://github.com/sohaillanwar/Motorola-Music/releases/tag/v1.0.0)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-**[Source code](https://github.com/sohaillanwar/Motorola-Music) · [Releases](https://github.com/sohaillanwar/Motorola-Music/releases) · [Report a bug](https://github.com/sohaillanwar/Motorola-Music/issues/new?template=bug_report.md)**
+**[Source code](https://github.com/sohaillanwar/Motorola-Music) · [Download APK (v1.0.0)](https://github.com/sohaillanwar/Motorola-Music/releases/tag/v1.0.0) · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/sohaillanwar/Motorola-Music/issues/new?template=bug_report.md)**
 
 
 ---
@@ -78,14 +79,21 @@ Feature availability may vary by Android version, device hardware, audio-effect 
 
 ## Download and install
 
-Check the **[GitHub Releases](https://github.com/sohaillanwar/Motorola-Music/releases)** page for a signed APK when a release is published.
+Download the signed release APK from **[Motorola Music v1.0.0](https://github.com/sohaillanwar/Motorola-Music/releases/tag/v1.0.0)** on GitHub Releases.
 
-1. Download the APK to your Android device.
+1. Download `app-release.apk` (`4.13 MiB`) to your Android device.
 2. Open the downloaded file.
-3. If Android asks, allow installation from the app or browser used to open the APK.
+3. If Android prompts, allow installation from the browser or file manager used to open the APK.
 4. Review the permission prompts and complete installation.
 
-Only install APKs from sources you trust. Sideloaded applications may display an Android security warning.
+### Release verification
+
+| Checksum / Fingerprint | Value |
+|---|---|
+| APK SHA-256 | `3adccc3756536d75d5ca34fa80ebfec5f0b59364c9ff0470ee7ef240ba85217b` |
+| Signing Certificate SHA-256 | `438e3d3a2bc5ebfab2fc7fd34bc88e9a7c40504ff7293e6d8b6872496c390efc` |
+
+Only install APKs downloaded from the official repository releases. Sideloaded applications may display a standard Android security prompt.
 
 ## Build from source
 
