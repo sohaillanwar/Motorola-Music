@@ -2,7 +2,7 @@
 
 All notable changes to **Motorola Music** are documented in this file.
 
-## [Unreleased]
+## [2.0.1] - 2026-12-07
 
 ### Added
 - **Android Auto Support**: Upgraded `PlaybackService` to `MediaLibraryService` with `automotive_app_desc.xml`, browsable media tree (All Songs, Albums grid, Artists, Playlists, Favorites), voice/search resolution (`onSearch`, `onGetSearchResult`, `onSetMediaItems`), and car-sized embedded artwork caching.
@@ -51,5 +51,6 @@ All notable changes to **Motorola Music** are documented in this file.
 - Scoped `PlaybackService` monitor ticks and `NowPlayingScreen` progress polling to active playback.
 - Memoized media item queues, filtered track/album/artist lists, `O(1)` playlist track lookups, and `QueueScreen` event filtering.
 
+[2.0.1]: https://github.com/sohaillanwar/Motorola-Music/releases/tag/v2.0.1
 [2.0.0]: https://github.com/sohaillanwar/Motorola-Music/releases/tag/v2.0.0
 [1.0.0]: https://github.com/sohaillanwar/Motorola-Music/releases/tag/v1.0.0

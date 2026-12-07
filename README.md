@@ -109,9 +109,12 @@ Feature availability may vary by Android version, device hardware, audio-effect 
 
 ## Download and install
 
-Download the latest signed release APK from **[Motorola Music Releases](https://github.com/sohaillanwar/Motorola-Music/releases)** on GitHub.
+Download the latest signed release APK directly or browse all releases on GitHub:
 
-1. Download `app-release.apk` to your Android device.
+- **[Direct Download: `motorola-music.apk`](https://github.com/sohaillanwar/Motorola-Music/releases/latest/download/motorola-music.apk)**
+- **[All Motorola Music Releases](https://github.com/sohaillanwar/Motorola-Music/releases)**
+
+1. Tap the direct download link above to download `motorola-music.apk` to your Android device.
 2. Open the downloaded file.
 3. If Android prompts, allow installation from the browser or file manager used to open the APK.
 4. Review the permission prompts and complete installation.
