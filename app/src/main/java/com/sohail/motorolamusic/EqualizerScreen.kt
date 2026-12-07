@@ -40,26 +40,24 @@ private val eqPresets = listOf(
 @Composable
 fun EqualizerScreen(
     onBack: () -> Unit,
-    isDarkTheme: Boolean = true
+    isDarkTheme: Boolean = true,
+    accentColor: Color = if (isDarkTheme) EqPurple else Color(0xFF7950B5)
 ) {
     BackHandler {
         onBack()
     }
 
     val backgroundColor =
-        if (isDarkTheme) Color(0xFF000000) else Color(0xFFF5F2FA)
+        if (isDarkTheme) Color(0xFF000000) else Color(0xFFF5F4F9)
 
     val primaryText =
-        if (isDarkTheme) Color.White else Color(0xFF211A2B)
+        if (isDarkTheme) Color.White else Color(0xFF1B1924)
 
     val secondaryText =
-        if (isDarkTheme) Color(0xFFAAA2B8) else Color(0xFF71677E)
-
-    val accentColor =
-        if (isDarkTheme) EqPurple else Color(0xFF7950B5)
+        if (isDarkTheme) Color(0xFFA19BAF) else Color(0xFF6A6678)
 
     val inactiveTrack =
-        if (isDarkTheme) Color(0xFF393342) else Color(0xFFD8CDE8)
+        if (isDarkTheme) Color(0xFF393342) else Color(0xFFDCD8E8)
 
     val manager = AudioEffectsManager.current
     val effectsRevision = manager?.effectsRevision ?: 0

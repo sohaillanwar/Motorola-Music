@@ -40,6 +40,8 @@ fun NowPlayingScreen(
     onBack: () -> Unit,
     onOpenQueue: () -> Unit,
     isDarkTheme: Boolean = true,
+    accentColor: Color = if (isDarkTheme) Color(0xFFB58CFF) else Color(0xFF7546A8),
+    showAmbientGlow: Boolean = true,
     favoriteTrackIds: Set<Long> = emptySet(),
     onToggleFavorite: ((Long) -> Unit)? = null
 ) {
@@ -48,22 +50,21 @@ fun NowPlayingScreen(
     }
 
     val background =
-        if (isDarkTheme) Color(0xFF000000) else Color(0xFFF6F4FA)
+        if (isDarkTheme) Color(0xFF000000) else Color(0xFFF5F4F9)
 
     val primaryText =
-        if (isDarkTheme) Color.White else Color(0xFF211B2B)
+        if (isDarkTheme) Color.White else Color(0xFF1B1924)
 
     val secondaryText =
-        if (isDarkTheme) Color(0xFFA19BAF) else Color(0xFF716A7B)
+        if (isDarkTheme) Color(0xFFA19BAF) else Color(0xFF6A6678)
 
-    val accent =
-        if (isDarkTheme) Color(0xFFB58CFF) else Color(0xFF7546A8)
+    val accent = accentColor
 
     val panelBackground =
-        if (isDarkTheme) Color(0xFF14121B) else Color.White
+        if (isDarkTheme) Color(0xFF100F17) else Color.White
 
     val inactiveTrack =
-        if (isDarkTheme) Color(0xFF393342) else Color(0xFFDCD4E7)
+        if (isDarkTheme) Color(0xFF393342) else Color(0xFFDCD8E8)
 
     var title by remember { mutableStateOf("Nothing playing") }
     var artist by remember { mutableStateOf("Unknown artist") }
@@ -255,8 +256,8 @@ fun NowPlayingScreen(
                 )
         )
 
-        // Ambient purple glow.
-        if (isDarkTheme) {
+        // Ambient accent glow.
+        if (isDarkTheme && showAmbientGlow) {
             Box(
                 modifier = Modifier
                     .size(330.dp)
@@ -265,7 +266,7 @@ fun NowPlayingScreen(
                     .background(
                         Brush.radialGradient(
                             listOf(
-                                Color(0x443D1D70),
+                                accent.copy(alpha = 0.28f),
                                 Color.Transparent
                             )
                         ),
@@ -335,15 +336,15 @@ fun NowPlayingScreen(
                         Brush.linearGradient(
                             if (isDarkTheme) {
                                 listOf(
-                                    Color(0xFF493263),
-                                    Color(0xFF17121F),
-                                    Color(0xFF30203F)
+                                    accent.copy(alpha = 0.28f),
+                                    Color(0xFF121119),
+                                    accent.copy(alpha = 0.16f)
                                 )
                             } else {
                                 listOf(
-                                    Color(0xFFE5D8F4),
-                                    Color(0xFFF5EFFB),
-                                    Color(0xFFD7C4EC)
+                                    accent.copy(alpha = 0.16f),
+                                    Color.White,
+                                    accent.copy(alpha = 0.12f)
                                 )
                             }
                         ),
@@ -523,15 +524,15 @@ fun NowPlayingScreen(
                         Brush.linearGradient(
                             if (isDarkTheme) {
                                 listOf(
-                                    Color(0xCC30243F),
-                                    Color(0xCC17131F),
-                                    Color(0xCC30243F)
+                                    accent.copy(alpha = 0.20f),
+                                    Color(0xCC12111A),
+                                    accent.copy(alpha = 0.20f)
                                 )
                             } else {
                                 listOf(
-                                    Color(0xFFF0E8FA),
+                                    accent.copy(alpha = 0.12f),
                                     Color.White,
-                                    Color(0xFFE9DFF5)
+                                    accent.copy(alpha = 0.12f)
                                 )
                             }
                         ),

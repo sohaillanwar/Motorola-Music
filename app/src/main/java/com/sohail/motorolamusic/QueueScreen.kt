@@ -40,6 +40,7 @@ fun QueueScreen(
     controller: MediaController,
     onBack: () -> Unit,
     isDarkTheme: Boolean = true,
+    accentColor: Color = if (isDarkTheme) Color(0xFFB58CFF) else Color(0xFF7546A8),
     playlistRepository: PlaylistRepository? = null
 ) {
     BackHandler {
@@ -49,29 +50,25 @@ fun QueueScreen(
     val background = if (isDarkTheme) {
         Color(0xFF000000)
     } else {
-        Color(0xFFF6F4FA)
+        Color(0xFFF5F4F9)
     }
 
     val primaryText = if (isDarkTheme) {
         Color.White
     } else {
-        Color(0xFF211B2B)
+        Color(0xFF1B1924)
     }
 
     val secondaryText = if (isDarkTheme) {
         Color(0xFFA19BAF)
     } else {
-        Color(0xFF716A7B)
+        Color(0xFF6A6678)
     }
 
-    val accent = if (isDarkTheme) {
-        Color(0xFFB58CFF)
-    } else {
-        Color(0xFF7546A8)
-    }
+    val accent = accentColor
 
     val cardBackground = if (isDarkTheme) {
-        Color(0xFF14121B)
+        Color(0xFF100F17)
     } else {
         Color.White
     }

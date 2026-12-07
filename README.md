@@ -58,8 +58,8 @@ These screenshots show the Motorola Music app running on an Android device.
 - **Library organization** — browse tracks, albums, artists, device folders, custom playlists, and Favorites (`♥`) with dedicated collection detail views and full Android Back navigation.
 - **Playback experience** — background playback, Now Playing screen with speed control (`0.8x`–`1.5x`) and track details, interactive queue (reorder, Play Next, Add to Queue, Save as Playlist), system media controls, and automatic restoration of your last song, queue, position, shuffle, and repeat mode on reopen.
 - **Audio customization** — equalizer presets (built-in and saved custom presets) and frequency bands, bass boost, and virtualizer with automatic audio-session EQ fallback on devices with effect-session limits.
-- **Listening tools** — audio visualizer, crossfade settings, and live sleep timer badge.
-- **Personalization** — light and dark appearance modes.
+- **Listening tools** — audio visualizer, crossfade settings, default playback speed, keep-screen-on toggle, and live sleep timer badge.
+- **Personalization & Settings** — System, AMOLED Dark, and Crisp Light themes with 5 selectable accent color palettes across the entire UI, ambient header glow toggle, minimum track duration filters, hidden-song restore, history cleanup, and a Developer & App Details section.
 - **Library management** — remove tracks from the in-app library or request device deletion through Android's confirmation flow.
 
 Feature availability may vary by Android version, device hardware, audio-effect support, and granted permissions.

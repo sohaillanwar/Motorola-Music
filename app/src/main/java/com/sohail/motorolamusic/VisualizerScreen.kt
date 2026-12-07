@@ -40,7 +40,6 @@ import kotlin.math.sqrt
 private val VisualizerBackground = Color(0xFF000000)
 private val VisualizerPurple = Color(0xFFB58CFF)
 private val VisualizerMuted = Color(0xFFA19BAF)
-private val VisualizerCard = Color(0xFF14121B)
 
 private enum class VisualizerStyle {
     SPECTRUM,
@@ -52,7 +51,8 @@ private enum class VisualizerStyle {
 fun VisualizerScreen(
     controller: MediaController,
     onBack: () -> Unit,
-    isDarkTheme: Boolean = true
+    isDarkTheme: Boolean = true,
+    accentColor: Color = if (isDarkTheme) VisualizerPurple else Color(0xFF7546A8)
 ) {
     BackHandler {
         onBack()
@@ -101,32 +101,28 @@ fun VisualizerScreen(
     val background = if (isDarkTheme) {
         VisualizerBackground
     } else {
-        Color(0xFFF6F4FA)
+        Color(0xFFF5F4F9)
     }
 
     val textColor = if (isDarkTheme) {
         Color.White
     } else {
-        Color(0xFF211B2B)
+        Color(0xFF1B1924)
     }
 
     val mutedColor = if (isDarkTheme) {
         VisualizerMuted
     } else {
-        Color(0xFF716A7B)
+        Color(0xFF6A6678)
     }
 
     val cardColor = if (isDarkTheme) {
-        VisualizerCard
+        Color(0xFF100F17)
     } else {
         Color.White
     }
 
-    val accent = if (isDarkTheme) {
-        VisualizerPurple
-    } else {
-        Color(0xFF7546A8)
-    }
+    val accent = accentColor
 
     val audioSessionId = controller.audioSessionId
 

@@ -1,6 +1,7 @@
 package com.sohail.motorolamusic
 
 import android.Manifest
+import android.app.Activity
 import android.app.RecoverableSecurityException
 import android.widget.Toast
 import android.content.ComponentName
@@ -10,12 +11,15 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.IntentSenderRequest
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,13 +36,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.core.view.WindowCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -46,24 +54,38 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import coil.compose.AsyncImage
 import com.google.common.util.concurrent.ListenableFuture
+import com.sohail.motorolamusic.ui.theme.AmoledBackground
+import com.sohail.motorolamusic.ui.theme.AppAccentTheme
+import com.sohail.motorolamusic.ui.theme.AppThemeMode
+import com.sohail.motorolamusic.ui.theme.DarkDivider
+import com.sohail.motorolamusic.ui.theme.DarkSurface
+import com.sohail.motorolamusic.ui.theme.DarkSurfaceVariant
+import com.sohail.motorolamusic.ui.theme.DarkTextSecondary
+import com.sohail.motorolamusic.ui.theme.LightBackground
+import com.sohail.motorolamusic.ui.theme.LightDivider
+import com.sohail.motorolamusic.ui.theme.LightSurface
+import com.sohail.motorolamusic.ui.theme.LightSurfaceVariant
+import com.sohail.motorolamusic.ui.theme.LightTextPrimary
+import com.sohail.motorolamusic.ui.theme.LightTextSecondary
+import com.sohail.motorolamusic.ui.theme.MotorolaMusicTheme
+import com.sohail.motorolamusic.ui.theme.VioletDark
+import com.sohail.motorolamusic.ui.theme.VioletLight
+import com.sohail.motorolamusic.ui.theme.resolveDarkTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Background = Color(0xFF000000)
-private val SurfaceDark = Color(0xFF0D0D12)
-private val SurfaceLight = Color(0xFF15151D)
-private val Purple = Color(0xFFB58CFF)
-private val Muted = Color(0xFFA19BAF)
-private val DividerColor = Color.White.copy(alpha = 0.07f)
+private val Background = AmoledBackground
+private val SurfaceDark = DarkSurface
+private val SurfaceLight = DarkSurfaceVariant
+private val Purple = VioletDark
+private val Muted = DarkTextSecondary
+private val DividerColor = DarkDivider
 
-private val LightBackground = Color(0xFFF6F4FA)
-private val LightSurface = Color.White
-private val LightSurfaceVariant = Color(0xFFECE7F3)
-private val LightText = Color(0xFF211B2B)
-private val LightMuted = Color(0xFF716A7B)
-private val LightPurple = Color(0xFF7546A8)
+private val LightText = LightTextPrimary
+private val LightMuted = LightTextSecondary
+private val LightPurple = VioletLight
 
 class MainActivity : ComponentActivity() {
 
@@ -153,9 +175,37 @@ fun MotorolaMusicApp(controller: MediaController?) {
         mutableIntStateOf(crossfadeSettings.durationSeconds)
     }
 
-    var isDarkTheme by remember {
-        mutableStateOf(preferences.getBoolean("dark_theme", true))
+    var themeMode by remember {
+        mutableStateOf(
+            if (preferences.contains("theme_mode")) {
+                AppThemeMode.fromKey(preferences.getString("theme_mode", null))
+            } else if (preferences.getBoolean("dark_theme", true)) {
+                AppThemeMode.DARK
+            } else {
+                AppThemeMode.LIGHT
+            }
+        )
     }
+
+    var accentTheme by remember {
+        mutableStateOf(
+            AppAccentTheme.fromKey(preferences.getString("accent_theme", null))
+        )
+    }
+
+    var showAmbientGlow by remember {
+        mutableStateOf(preferences.getBoolean("show_ambient_glow", true))
+    }
+
+    var keepScreenOn by remember {
+        mutableStateOf(preferences.getBoolean("keep_screen_on", false))
+    }
+
+    var defaultPlaybackSpeed by remember {
+        mutableFloatStateOf(preferences.getFloat("default_playback_speed", 1.0f))
+    }
+
+    val isDarkTheme = resolveDarkTheme(themeMode)
 
     var sortOption by remember {
         mutableStateOf(
@@ -184,11 +234,43 @@ fun MotorolaMusicApp(controller: MediaController?) {
     val secondaryText =
         if (isDarkTheme) Muted else LightMuted
 
-    val accent =
-        if (isDarkTheme) Purple else LightPurple
+    val accent by animateColorAsState(
+        targetValue = accentTheme.accentFor(isDarkTheme),
+        animationSpec = tween(durationMillis = 260),
+        label = "app_accent_color"
+    )
 
     val divider =
-        if (isDarkTheme) DividerColor else Color(0xFFE2DCE9)
+        if (isDarkTheme) DividerColor else LightDivider
+
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                @Suppress("DEPRECATION")
+                window.statusBarColor = pageBackground.toArgb()
+                @Suppress("DEPRECATION")
+                window.navigationBarColor = pageBackground.toArgb()
+            }
+            val insetsController = WindowCompat.getInsetsController(window, view)
+            insetsController.isAppearanceLightStatusBars = !isDarkTheme
+            insetsController.isAppearanceLightNavigationBars = !isDarkTheme
+        }
+    }
+
+    DisposableEffect(keepScreenOn, showNowPlaying, showVisualizer) {
+        val window = (context as? Activity)?.window
+        val shouldKeepOn = keepScreenOn && (showNowPlaying || showVisualizer)
+        if (shouldKeepOn) {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
 
     var timerRemainingMillis by remember {
         mutableLongStateOf(
@@ -213,6 +295,18 @@ fun MotorolaMusicApp(controller: MediaController?) {
 
     val musicRepository = remember { MusicRepository(context) }
     val playlistRepository = remember { PlaylistRepository(context) }
+
+    var minDurationMs by remember {
+        mutableLongStateOf(musicRepository.getMinDurationMs())
+    }
+
+    var hiddenTrackCount by remember {
+        mutableIntStateOf(musicRepository.getHiddenTrackCount())
+    }
+
+    LaunchedEffect(controller, defaultPlaybackSpeed) {
+        controller?.setPlaybackSpeed(defaultPlaybackSpeed)
+    }
 
     var recentlyPlayedMap by remember {
         mutableStateOf(musicRepository.getRecentlyPlayedTimestamps())
@@ -292,7 +386,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
     val deleteLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
+        if (result.resultCode == Activity.RESULT_OK) {
             scanMusic()
             Toast.makeText(context, "Song deleted", Toast.LENGTH_SHORT).show()
         } else {
@@ -425,24 +519,9 @@ fun MotorolaMusicApp(controller: MediaController?) {
         filteredTracks.map { it.toMediaItem() }
     }
 
-    MaterialTheme(
-        colorScheme = if (isDarkTheme) {
-            darkColorScheme(
-                primary = Purple,
-                background = pageBackground,
-                surface = pageSurface,
-                onBackground = primaryText,
-                onSurface = primaryText
-            )
-        } else {
-            lightColorScheme(
-                primary = LightPurple,
-                background = pageBackground,
-                surface = pageSurface,
-                onBackground = primaryText,
-                onSurface = primaryText
-            )
-        }
+    MotorolaMusicTheme(
+        darkTheme = isDarkTheme,
+        accentColor = accent
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -455,7 +534,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
                     .background(pageBackground)
             ) {
 
-                if (isDarkTheme) {
+                if (isDarkTheme && showAmbientGlow) {
                     Box(
                         modifier = Modifier
                             .size(300.dp)
@@ -464,7 +543,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
                             .background(
                                 Brush.radialGradient(
                                     listOf(
-                                        Color(0x332B1450),
+                                        accent.copy(alpha = 0.22f),
                                         Color.Transparent
                                     )
                                 ),
@@ -475,12 +554,103 @@ fun MotorolaMusicApp(controller: MediaController?) {
 
                 when {
 
+                    // SETTINGS
+                    showSettings -> {
+                        SettingsScreen(
+                            isDarkTheme = isDarkTheme,
+                            accent = accent,
+                            themeMode = themeMode,
+                            onThemeModeChange = { mode ->
+                                themeMode = mode
+                                preferences.edit {
+                                    putString("theme_mode", mode.key)
+                                    putBoolean("dark_theme", mode != AppThemeMode.LIGHT)
+                                }
+                            },
+                            accentTheme = accentTheme,
+                            onAccentThemeChange = { option ->
+                                accentTheme = option
+                                preferences.edit {
+                                    putString("accent_theme", option.key)
+                                }
+                            },
+                            showAmbientGlow = showAmbientGlow,
+                            onShowAmbientGlowChange = { enabled ->
+                                showAmbientGlow = enabled
+                                preferences.edit {
+                                    putBoolean("show_ambient_glow", enabled)
+                                }
+                            },
+                            crossfadeEnabled = crossfadeEnabled,
+                            crossfadeDuration = crossfadeDuration,
+                            onCrossfadeEnabledChange = { enabled ->
+                                crossfadeEnabled = enabled
+                                crossfadeSettings.enabled = enabled
+                            },
+                            onCrossfadeDurationChange = { duration ->
+                                crossfadeDuration = duration
+                                crossfadeSettings.durationSeconds = duration
+                            },
+                            defaultPlaybackSpeed = defaultPlaybackSpeed,
+                            onDefaultPlaybackSpeedChange = { speed ->
+                                defaultPlaybackSpeed = speed
+                                preferences.edit {
+                                    putFloat("default_playback_speed", speed)
+                                }
+                                controller?.setPlaybackSpeed(speed)
+                            },
+                            keepScreenOn = keepScreenOn,
+                            onKeepScreenOnChange = { enabled ->
+                                keepScreenOn = enabled
+                                preferences.edit {
+                                    putBoolean("keep_screen_on", enabled)
+                                }
+                            },
+                            minDurationMs = minDurationMs,
+                            onMinDurationChange = { ms ->
+                                minDurationMs = ms
+                                musicRepository.setMinDurationMs(ms)
+                                if (permissionGranted) scanMusic()
+                            },
+                            trackCount = tracks.size,
+                            favoriteCount = favoriteTrackIds.size,
+                            hiddenTrackCount = hiddenTrackCount,
+                            onRescanLibrary = {
+                                if (permissionGranted) {
+                                    scanMusic()
+                                    Toast.makeText(context, "Rescanning library…", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    permissionLauncher.launch(permissionName)
+                                }
+                            },
+                            onRestoreHiddenTracks = {
+                                val restored = musicRepository.restoreHiddenTracks()
+                                hiddenTrackCount = musicRepository.getHiddenTrackCount()
+                                if (restored > 0 && permissionGranted) {
+                                    scanMusic()
+                                    Toast.makeText(
+                                        context,
+                                        "Restored $restored hidden ${if (restored == 1) "song" else "songs"}",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            onClearRecentlyPlayed = {
+                                musicRepository.clearRecentlyPlayed()
+                                recentlyPlayedMap = emptyMap()
+                                Toast.makeText(context, "Recently played history cleared", Toast.LENGTH_SHORT).show()
+                            },
+                            onBack = { showSettings = false }
+                        )
+                    }
+
                     // AUDIO VISUALIZER
                     showVisualizer && controller != null -> {
                         VisualizerScreen(
                             controller = controller,
                             onBack = { showVisualizer = false },
-                            isDarkTheme = isDarkTheme
+                            isDarkTheme = isDarkTheme,
+                            accentColor = accent
                         )
                     }
 
@@ -488,7 +658,8 @@ fun MotorolaMusicApp(controller: MediaController?) {
                     showEqualizer -> {
                         EqualizerScreen(
                             onBack = { showEqualizer = false },
-                            isDarkTheme = isDarkTheme
+                            isDarkTheme = isDarkTheme,
+                            accentColor = accent
                         )
                     }
 
@@ -498,6 +669,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
                             controller = controller,
                             onBack = { showQueue = false },
                             isDarkTheme = isDarkTheme,
+                            accentColor = accent,
                             playlistRepository = playlistRepository
                         )
                     }
@@ -509,6 +681,8 @@ fun MotorolaMusicApp(controller: MediaController?) {
                             onBack = { showNowPlaying = false },
                             onOpenQueue = { showQueue = true },
                             isDarkTheme = isDarkTheme,
+                            accentColor = accent,
+                            showAmbientGlow = showAmbientGlow,
                             favoriteTrackIds = favoriteTrackIds,
                             onToggleFavorite = { trackId ->
                                 val nowFav = musicRepository.toggleFavorite(trackId)
@@ -530,6 +704,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
                             repository = playlistRepository,
                             onBack = { selectedTab = 0 },
                             isDarkTheme = isDarkTheme,
+                            accentColor = accent,
                             favoriteTrackIds = favoriteTrackIds,
                             onToggleFavorite = { trackId ->
                                 musicRepository.toggleFavorite(trackId)
@@ -544,6 +719,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
                             tracks = tracks,
                             controller = controller,
                             isDarkTheme = isDarkTheme,
+                            accentColor = accent,
                             initialSection = exploreSection,
                             onSectionChange = { exploreSection = it },
                             favoriteTrackIds = favoriteTrackIds,
@@ -903,6 +1079,9 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                     .padding(5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                val selectedNavBackground = accent.copy(
+                                    alpha = if (isDarkTheme) 0.20f else 0.14f
+                                )
                                 BottomNavItem(
                                     title = "Library",
                                     symbol = "♫",
@@ -911,11 +1090,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                     accent = accent,
                                     textColor = primaryText,
                                     mutedColor = secondaryText,
-                                    selectedBackground = if (isDarkTheme) {
-                                        Color(0xFF352747)
-                                    } else {
-                                        Color(0xFFF0E8FA)
-                                    }
+                                    selectedBackground = selectedNavBackground
                                 ) {
                                     selectedTab = 0
                                 }
@@ -928,11 +1103,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                     accent = accent,
                                     textColor = primaryText,
                                     mutedColor = secondaryText,
-                                    selectedBackground = if (isDarkTheme) {
-                                        Color(0xFF352747)
-                                    } else {
-                                        Color(0xFFF0E8FA)
-                                    }
+                                    selectedBackground = selectedNavBackground
                                 ) {
                                     selectedTab = 1
                                 }
@@ -945,11 +1116,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                     accent = accent,
                                     textColor = primaryText,
                                     mutedColor = secondaryText,
-                                    selectedBackground = if (isDarkTheme) {
-                                        Color(0xFF352747)
-                                    } else {
-                                        Color(0xFFF0E8FA)
-                                    }
+                                    selectedBackground = selectedNavBackground
                                 ) {
                                     selectedTab = 2
                                 }
@@ -1059,6 +1226,7 @@ fun MotorolaMusicApp(controller: MediaController?) {
                                     onClick = {
                                         scope.launch {
                                             musicRepository.removeFromLibrary(currentActionTrack.id)
+                                            hiddenTrackCount = musicRepository.getHiddenTrackCount()
                                             tracks = musicRepository.loadTracks()
                                             Toast.makeText(
                                                 context,
@@ -1232,30 +1400,6 @@ fun MotorolaMusicApp(controller: MediaController?) {
                     )
                 }
 
-                // SETTINGS
-                if (showSettings) {
-                    SettingsDialog(
-                        isDarkTheme = isDarkTheme,
-                        onThemeChange = { dark ->
-                            isDarkTheme = dark
-                            preferences.edit()
-                                .putBoolean("dark_theme", dark)
-                                .apply()
-                        },
-                        crossfadeEnabled = crossfadeEnabled,
-                        crossfadeDuration = crossfadeDuration,
-                        onCrossfadeEnabledChange = { enabled ->
-                            crossfadeEnabled = enabled
-                            crossfadeSettings.enabled = enabled
-                        },
-                        onCrossfadeDurationChange = { duration ->
-                            crossfadeDuration = duration
-                            crossfadeSettings.durationSeconds = duration
-                        },
-                        onDismiss = { showSettings = false }
-                    )
-                }
-
                 // SLEEP TIMER
                 if (showSleepTimer) {
                     SleepTimerDialog(
@@ -1276,7 +1420,8 @@ fun MotorolaMusicApp(controller: MediaController?) {
                             showSleepTimer = false
                         },
                         timerAvailable = SleepTimerManager.current != null,
-                        darkTheme = isDarkTheme
+                        darkTheme = isDarkTheme,
+                        accent = accent
                     )
                 }
             }
@@ -1798,18 +1943,19 @@ private fun SleepTimerDialog(
     onCancel: () -> Unit,
     onDismiss: () -> Unit,
     timerAvailable: Boolean,
-    darkTheme: Boolean
+    darkTheme: Boolean,
+    accent: Color = if (darkTheme) Purple else LightPurple
 ) {
     var customMinutes by remember { mutableStateOf("30") }
 
     val dialogText = if (darkTheme) Color.White else LightText
     val dialogMuted = if (darkTheme) Muted else LightMuted
     val dialogBackground = if (darkTheme) {
-        Color(0xFF211A2D)
+        SurfaceDark
     } else {
         Color.White
     }
-    val dialogAccent = if (darkTheme) Purple else LightPurple
+    val dialogAccent = accent
 
     val remainingSeconds = (remainingMillis / 1000L).coerceAtLeast(0L)
     val hours = remainingSeconds / 3600L
@@ -1932,205 +2078,6 @@ private fun SleepTimerDialog(
     )
 }
 
-@Composable
-private fun SettingsDialog(
-    isDarkTheme: Boolean,
-    onThemeChange: (Boolean) -> Unit,
-    crossfadeEnabled: Boolean,
-    crossfadeDuration: Int,
-    onCrossfadeEnabledChange: (Boolean) -> Unit,
-    onCrossfadeDurationChange: (Int) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val dialogBackground =
-        if (isDarkTheme) Color(0xFF211A2D) else Color.White
-
-    val dialogText =
-        if (isDarkTheme) Color.White else LightText
-
-    val dialogMuted =
-        if (isDarkTheme) Muted else LightMuted
-
-    val dialogAccent =
-        if (isDarkTheme) Purple else LightPurple
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = dialogBackground,
-        title = {
-            Text(
-                "Settings",
-                color = dialogText,
-                fontWeight = FontWeight.SemiBold
-            )
-        },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text(
-                    "APPEARANCE",
-                    color = dialogMuted,
-                    fontSize = 11.sp,
-                    letterSpacing = 1.5.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                ThemeChoiceRow(
-                    title = "Dark theme",
-                    subtitle = "AMOLED black with purple accents",
-                    selected = isDarkTheme,
-                    dark = isDarkTheme,
-                    onClick = { onThemeChange(true) }
-                )
-
-                ThemeChoiceRow(
-                    title = "Light theme",
-                    subtitle = "Bright surfaces with clear contrast",
-                    selected = !isDarkTheme,
-                    dark = isDarkTheme,
-                    onClick = { onThemeChange(false) }
-                )
-
-                HorizontalDivider(
-                    color = dialogMuted.copy(alpha = 0.25f)
-                )
-
-                Text(
-                    "PLAYBACK",
-                    color = dialogMuted,
-                    fontSize = 11.sp,
-                    letterSpacing = 1.5.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Crossfade",
-                            color = dialogText,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            "Smooth transition between songs",
-                            color = dialogMuted,
-                            fontSize = 11.sp
-                        )
-                    }
-
-                    Switch(
-                        checked = crossfadeEnabled,
-                        onCheckedChange = onCrossfadeEnabledChange
-                    )
-                }
-
-                Text(
-                    "CROSSFADE DURATION",
-                    color = dialogMuted,
-                    fontSize = 10.sp,
-                    letterSpacing = 1.2.sp
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        "Duration",
-                        color = dialogText,
-                        fontSize = 12.sp
-                    )
-                    Text(
-                        "$crossfadeDuration seconds",
-                        color = dialogAccent,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
-                    )
-                }
-
-                Slider(
-                    value = crossfadeDuration.toFloat(),
-                    onValueChange = {
-                        onCrossfadeDurationChange(it.toInt())
-                    },
-                    valueRange = 2f..12f,
-                    steps = 9,
-                    enabled = crossfadeEnabled,
-                    colors = SliderDefaults.colors(
-                        thumbColor = dialogAccent,
-                        activeTrackColor = dialogAccent
-                    )
-                )
-
-                Text(
-                    "Smoothly fades between the current and next song when crossfade is enabled.",
-                    color = dialogMuted,
-                    fontSize = 10.sp
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Done", color = dialogAccent)
-            }
-        }
-    )
-}
-
-@Composable
-private fun ThemeChoiceRow(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    dark: Boolean,
-    onClick: () -> Unit
-) {
-    val textColor = if (dark) Color.White else LightText
-    val mutedColor = if (dark) Muted else LightMuted
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                if (selected) {
-                    if (dark) Color(0xFF382A4B) else Color(0xFFF0E8FA)
-                } else {
-                    Color.Transparent
-                }
-            )
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                title,
-                color = textColor,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                subtitle,
-                color = mutedColor,
-                fontSize = 11.sp
-            )
-        }
-
-        RadioButton(
-            selected = selected,
-            onClick = onClick,
-            colors = RadioButtonDefaults.colors(
-                selectedColor = if (dark) Purple else LightPurple
-            )
-        )
-    }
-}
-
-
 private data class CollectionDetail(
     val title: String,
     val subtitle: String,
@@ -2143,6 +2090,7 @@ private fun AlbumsArtistsScreen(
     tracks: List<MusicTrack>,
     controller: MediaController?,
     isDarkTheme: Boolean,
+    accentColor: Color = if (isDarkTheme) Purple else LightPurple,
     initialSection: Int = 0,
     onSectionChange: (Int) -> Unit = {},
     favoriteTrackIds: Set<Long> = emptySet(),
@@ -2167,7 +2115,7 @@ private fun AlbumsArtistsScreen(
     val surfaceVariant = if (isDarkTheme) SurfaceLight else LightSurfaceVariant
     val textColor = if (isDarkTheme) Color.White else LightText
     val mutedColor = if (isDarkTheme) Muted else LightMuted
-    val accent = if (isDarkTheme) Purple else LightPurple
+    val accent = accentColor
 
     val albums = remember(tracks) {
         tracks.groupBy { it.albumId to it.album }

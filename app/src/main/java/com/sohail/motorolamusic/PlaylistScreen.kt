@@ -32,15 +32,16 @@ fun PlaylistScreen(
     repository: PlaylistRepository,
     onBack: () -> Unit,
     isDarkTheme: Boolean = true,
+    accentColor: Color = if (isDarkTheme) Color(0xFFB58CFF) else Color(0xFF7546A8),
     favoriteTrackIds: Set<Long> = emptySet(),
     onToggleFavorite: ((Long) -> Unit)? = null
 ) {
-    val background = if (isDarkTheme) Color(0xFF000000) else Color(0xFFF6F4FA)
-    val surface = if (isDarkTheme) Color(0xFF14121B) else Color.White
-    val secondarySurface = if (isDarkTheme) Color(0xFF0D0D12) else Color(0xFFEDE7F5)
-    val primaryText = if (isDarkTheme) Color.White else Color(0xFF14121B)
-    val muted = if (isDarkTheme) Color(0xFFA19BAF) else Color(0xFF716A7B)
-    val accent = if (isDarkTheme) Color(0xFFB58CFF) else Color(0xFF7546A8)
+    val background = if (isDarkTheme) Color(0xFF000000) else Color(0xFFF5F4F9)
+    val surface = if (isDarkTheme) Color(0xFF100F17) else Color.White
+    val secondarySurface = if (isDarkTheme) Color(0xFF191723) else Color(0xFFEBE9F2)
+    val primaryText = if (isDarkTheme) Color.White else Color(0xFF1B1924)
+    val muted = if (isDarkTheme) Color(0xFFA19BAF) else Color(0xFF6A6678)
+    val accent = accentColor
 
     var playlists by remember {
         mutableStateOf(repository.getPlaylists())

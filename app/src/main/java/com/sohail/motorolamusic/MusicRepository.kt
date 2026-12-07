@@ -86,6 +86,28 @@ class MusicRepository(private val context: Context) {
             ?.toSet() ?: emptySet()
     }
 
+    fun getHiddenTrackCount(): Int = getHiddenTrackIds().size
+
+    fun restoreHiddenTracks(): Int {
+        val count = getHiddenTrackCount()
+        if (count > 0) {
+            preferences.edit {
+                remove("hidden_track_ids")
+            }
+        }
+        return count
+    }
+
+    fun getMinDurationMs(): Long {
+        return preferences.getLong("min_duration_ms", 0L).coerceAtLeast(0L)
+    }
+
+    fun setMinDurationMs(durationMs: Long) {
+        preferences.edit {
+            putLong("min_duration_ms", durationMs.coerceAtLeast(0L))
+        }
+    }
+
     private fun ensureFavoriteIdsCache(): MutableSet<Long> {
         favoriteIdsCache?.let { return it }
         val set = ConcurrentHashMap.newKeySet<Long>()
@@ -180,6 +202,15 @@ class MusicRepository(private val context: Context) {
         return ensureRecentlyPlayedCache().toMap()
     }
 
+    fun clearRecentlyPlayed() {
+        recentlyPlayedCache?.clear()
+        ioExecutor.execute {
+            preferences.edit {
+                remove("recently_played_json")
+            }
+        }
+    }
+
     fun sortTracks(
         tracks: List<MusicTrack>,
         option: TrackSortOption,
@@ -223,6 +254,7 @@ class MusicRepository(private val context: Context) {
         withContext(Dispatchers.IO) {
 
             val hiddenIds = getHiddenTrackIds()
+            val minDurationMs = getMinDurationMs()
 
             val tracks = mutableListOf<MusicTrack>()
 
@@ -290,6 +322,9 @@ class MusicRepository(private val context: Context) {
                     // Skip songs removed from this app's library.
                     if (id.toString() in hiddenIds) continue
 
+                    val duration = cursor.getLong(durationColumn)
+                    if (minDurationMs > 0L && duration < minDurationMs) continue
+
                     val albumId = cursor.getLong(albumIdColumn)
                     val dateAdded = if (dateAddedColumn >= 0) {
                         cursor.getLong(dateAddedColumn)
@@ -329,7 +364,7 @@ class MusicRepository(private val context: Context) {
                                 ?: "Unknown artist",
                             album = cursor.getString(albumColumn)
                                 ?: "Unknown album",
-                            duration = cursor.getLong(durationColumn),
+                            duration = duration,
                             contentUri = trackUri,
                             albumId = albumId,
                             albumArtUri = albumArtUri,

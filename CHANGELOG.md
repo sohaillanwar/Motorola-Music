@@ -11,7 +11,9 @@ All notable changes to **Motorola Music** are documented in this file.
 - **Now Playing Enhancements**: Added playback speed control (`0.8x`–`1.5x`), Favorites toggle, and a **Track details** dialog, plus MiniPlayer progress indicator and horizontal swipe-to-skip gestures.
 - **Custom Equalizer Presets**: Added saving and deleting user-defined EQ presets in `EqualizerScreen` and `AudioEffectsManager`.
 - **Live Sleep Timer Badge**: Header `TIMER` button now displays the remaining countdown in real time while active.
-- **Unit Tests**: Added `MotorolaMusicUnitTest` covering library sorting option resolution and audio EQ fallback contour math.
+- **Enhanced Theme Engine & Full-Screen Settings**: Upgraded Settings into a dedicated screen with **System / AMOLED Dark / Crisp Light** modes, **5 selectable Accent Color palettes** (Motorola Violet, Electric Cyan, Emerald Pulse, Crimson Rose, Solar Amber) applied across all screens, **Ambient Header Glow** toggle, **Keep Screen On** toggle, **Default Playback Speed**, **Minimum Track Duration** filter (`All`, `15s+`, `30s+`, `60s+`), **Restore Hidden Songs**, **Clear Recently Played History**, and **System Bar Contrast** synchronization.
+- **Developer & App Details**: Added a dedicated Developer & App Details card in Settings showcasing developer info (**Sohail Anwar**), version/build details, stack, license, and quick links to the repository, releases, and issue tracker.
+- **Unit Tests**: Added `MotorolaMusicUnitTest` covering library sorting option resolution, theme/accent palette resolution, and audio EQ fallback contour math.
 
 ### Changed
 - Bumped application version to `2.0` (`versionCode = 2`).

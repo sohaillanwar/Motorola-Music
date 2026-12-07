@@ -1,6 +1,9 @@
 package com.sohail.motorolamusic
 
+import com.sohail.motorolamusic.ui.theme.AppAccentTheme
+import com.sohail.motorolamusic.ui.theme.AppThemeMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,6 +16,22 @@ class MotorolaMusicUnitTest {
         }
         assertEquals(TrackSortOption.NAME_ASC, TrackSortOption.fromKey(null))
         assertEquals(TrackSortOption.NAME_ASC, TrackSortOption.fromKey("unknown_key"))
+    }
+
+    @Test
+    fun themeAndAccentEnums_resolveKeysAndProvideThemeSpecificColors() {
+        AppThemeMode.entries.forEach { mode ->
+            assertEquals(mode, AppThemeMode.fromKey(mode.key))
+        }
+        assertEquals(AppThemeMode.DARK, AppThemeMode.fromKey(null))
+        assertEquals(AppThemeMode.DARK, AppThemeMode.fromKey("invalid"))
+
+        AppAccentTheme.entries.forEach { accent ->
+            assertEquals(accent, AppAccentTheme.fromKey(accent.key))
+            assertNotEquals(accent.accentFor(true), accent.accentFor(false))
+        }
+        assertEquals(AppAccentTheme.VIOLET, AppAccentTheme.fromKey(null))
+        assertEquals(AppAccentTheme.VIOLET, AppAccentTheme.fromKey("invalid"))
     }
 
     @Test

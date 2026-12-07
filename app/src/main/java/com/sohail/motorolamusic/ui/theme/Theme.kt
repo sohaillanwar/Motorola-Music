@@ -1,58 +1,95 @@
 package com.sohail.motorolamusic.ui.theme
 
-import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
+enum class AppThemeMode(
+    val key: String,
+    val label: String,
+    val subtitle: String,
+) {
+    SYSTEM("system", "System", "Match device dark or light mode"),
+    DARK("dark", "AMOLED Dark", "True black canvas with glowing accents"),
+    LIGHT("light", "Crisp Light", "Bright porcelain surfaces with high contrast");
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
+    companion object {
+        fun fromKey(key: String?): AppThemeMode {
+            return entries.firstOrNull { it.key == key } ?: DARK
+        }
+    }
+}
 
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
-)
+enum class AppAccentTheme(
+    val key: String,
+    val label: String,
+    val darkColor: Color,
+    val lightColor: Color,
+) {
+    VIOLET("violet", "Motorola Violet", VioletDark, VioletLight),
+    CYAN("cyan", "Electric Cyan", CyanDark, CyanLight),
+    EMERALD("emerald", "Emerald Pulse", EmeraldDark, EmeraldLight),
+    ROSE("rose", "Crimson Rose", RoseDark, RoseLight),
+    AMBER("amber", "Solar Amber", AmberDark, AmberLight);
+
+    fun accentFor(isDarkTheme: Boolean): Color = if (isDarkTheme) darkColor else lightColor
+
+    companion object {
+        fun fromKey(key: String?): AppAccentTheme {
+            return entries.firstOrNull { it.key == key } ?: VIOLET
+        }
+    }
+}
 
 @Composable
-fun MotorolaMuciTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
+fun resolveDarkTheme(mode: AppThemeMode): Boolean {
+    return when (mode) {
+        AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+        AppThemeMode.DARK -> true
+        AppThemeMode.LIGHT -> false
+    }
+}
 
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+@Composable
+fun MotorolaMusicTheme(
+    darkTheme: Boolean,
+    accentColor: Color,
+    content: @Composable () -> Unit,
+) {
+    val colorScheme = if (darkTheme) {
+        darkColorScheme(
+            primary = accentColor,
+            secondary = accentColor,
+            tertiary = accentColor,
+            background = AmoledBackground,
+            surface = DarkSurface,
+            surfaceVariant = DarkSurfaceVariant,
+            onPrimary = Color.Black,
+            onBackground = DarkTextPrimary,
+            onSurface = DarkTextPrimary,
+            onSurfaceVariant = DarkTextSecondary,
+        )
+    } else {
+        lightColorScheme(
+            primary = accentColor,
+            secondary = accentColor,
+            tertiary = accentColor,
+            background = LightBackground,
+            surface = LightSurface,
+            surfaceVariant = LightSurfaceVariant,
+            onPrimary = Color.White,
+            onBackground = LightTextPrimary,
+            onSurface = LightTextPrimary,
+            onSurfaceVariant = LightTextSecondary,
+        )
     }
 
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
-        content = content
+        content = content,
     )
 }
