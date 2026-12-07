@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import androidx.media3.session.MediaController
 import coil.compose.AsyncImage
 
 private data class QueueEntry(
@@ -37,7 +36,7 @@ private data class QueueEntry(
 
 @Composable
 fun QueueScreen(
-    controller: MediaController,
+    controller: Player,
     onBack: () -> Unit,
     isDarkTheme: Boolean = true,
     accentColor: Color = if (isDarkTheme) Color(0xFFB58CFF) else Color(0xFF7546A8),

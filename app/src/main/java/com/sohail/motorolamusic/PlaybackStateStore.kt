@@ -19,10 +19,130 @@ data class RestoredPlaybackState(
     val repeatMode: Int,
 )
 
+data class QueueItemSnapshot(
+    val mediaId: String,
+    val uri: String,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val artworkUri: String,
+)
+
+data class RestoredSnapshotResult(
+    val items: List<QueueItemSnapshot>,
+    val currentIndex: Int,
+    val positionMs: Long,
+    val shuffleEnabled: Boolean,
+    val repeatMode: Int,
+)
+
 class PlaybackStateStore(context: Context) {
 
     companion object {
         private val ioExecutor = Executors.newSingleThreadExecutor()
+
+        fun computeSignatureFromSnapshots(items: List<QueueItemSnapshot>): String {
+            if (items.isEmpty()) return ""
+            return buildString(items.size * 12) {
+                items.forEach { item ->
+                    append(item.mediaId)
+                    append('|')
+                    append(item.uri)
+                    append(';')
+                }
+            }
+        }
+
+        fun serializeSnapshots(items: List<QueueItemSnapshot>): String {
+            val array = JSONArray()
+            items.forEach { item ->
+                if (item.uri.isBlank()) return@forEach
+                array.put(
+                    JSONObject().apply {
+                        put("mediaId", item.mediaId)
+                        put("uri", item.uri)
+                        put("title", item.title)
+                        put("artist", item.artist)
+                        put("album", item.album)
+                        put("artworkUri", item.artworkUri)
+                    },
+                )
+            }
+            return array.toString()
+        }
+
+        fun restoreSnapshots(
+            queueJson: String,
+            savedIndex: Int,
+            savedPositionMs: Long,
+            shuffleEnabled: Boolean,
+            savedRepeatMode: Int,
+            hiddenTrackIds: Set<String>,
+        ): RestoredSnapshotResult {
+            val repeatMode = when (savedRepeatMode) {
+                Player.REPEAT_MODE_OFF,
+                Player.REPEAT_MODE_ONE,
+                Player.REPEAT_MODE_ALL -> savedRepeatMode
+                else -> Player.REPEAT_MODE_OFF
+            }
+
+            val parsedItems = mutableListOf<QueueItemSnapshot>()
+            var adjustedIndex = savedIndex
+            var currentItemRemoved = false
+
+            try {
+                val array = JSONArray(queueJson)
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    val mediaId = obj.optString("mediaId", "")
+                    val uriString = obj.optString("uri", "")
+                    if (uriString.isBlank()) continue
+
+                    if (mediaId.isNotBlank() && mediaId in hiddenTrackIds) {
+                        if (i < savedIndex) {
+                            adjustedIndex--
+                        } else if (i == savedIndex) {
+                            currentItemRemoved = true
+                        }
+                        continue
+                    }
+
+                    parsedItems.add(
+                        QueueItemSnapshot(
+                            mediaId = mediaId,
+                            uri = uriString,
+                            title = obj.optString("title", "Unknown title"),
+                            artist = obj.optString("artist", "Unknown artist"),
+                            album = obj.optString("album", "Unknown album"),
+                            artworkUri = obj.optString("artworkUri", ""),
+                        ),
+                    )
+                }
+            } catch (_: Exception) {
+                // Malformed JSON falls back to empty state.
+            }
+
+            if (parsedItems.isEmpty()) {
+                return RestoredSnapshotResult(
+                    items = emptyList(),
+                    currentIndex = C.INDEX_UNSET,
+                    positionMs = 0L,
+                    shuffleEnabled = shuffleEnabled,
+                    repeatMode = repeatMode,
+                )
+            }
+
+            val safeIndex = adjustedIndex.coerceIn(0, parsedItems.lastIndex)
+            val safePosition = if (currentItemRemoved) 0L else savedPositionMs.coerceAtLeast(0L)
+
+            return RestoredSnapshotResult(
+                items = parsedItems,
+                currentIndex = safeIndex,
+                positionMs = safePosition,
+                shuffleEnabled = shuffleEnabled,
+                repeatMode = repeatMode,
+            )
+        }
     }
 
     private val preferences = context.applicationContext.getSharedPreferences(
@@ -33,15 +153,21 @@ class PlaybackStateStore(context: Context) {
     @Volatile
     private var lastQueueSignature: String? = null
 
-    private fun computeQueueSignature(items: List<MediaItem>): String {
-        if (items.isEmpty()) return ""
-        return buildString(items.size * 12) {
-            items.forEach { item ->
-                append(item.mediaId)
-                append('|')
-                append(item.localConfiguration?.uri?.toString() ?: "")
-                append(';')
-            }
+    private fun toSnapshots(items: List<MediaItem>): List<QueueItemSnapshot> {
+        return items.mapNotNull { item ->
+            val uri = item.localConfiguration?.uri?.toString()
+                ?: item.requestMetadata.mediaUri?.toString()
+                ?: return@mapNotNull null
+
+            val metadata = item.mediaMetadata
+            QueueItemSnapshot(
+                mediaId = item.mediaId,
+                uri = uri,
+                title = metadata.title?.toString() ?: "Unknown title",
+                artist = metadata.artist?.toString() ?: "Unknown artist",
+                album = metadata.albumTitle?.toString() ?: "Unknown album",
+                artworkUri = metadata.artworkUri?.toString() ?: "",
+            )
         }
     }
 
@@ -52,9 +178,10 @@ class PlaybackStateStore(context: Context) {
         shuffleEnabled: Boolean,
         repeatMode: Int,
     ) {
-        val signature = computeQueueSignature(items)
+        val snapshots = toSnapshots(items)
+        val signature = computeSignatureFromSnapshots(snapshots)
         val queueChanged = signature != lastQueueSignature
-        val queueJson = if (queueChanged) serializeQueue(items) else null
+        val queueJson = if (queueChanged) serializeSnapshots(snapshots) else null
         if (queueChanged) {
             lastQueueSignature = signature
         }
@@ -75,7 +202,8 @@ class PlaybackStateStore(context: Context) {
         currentIndex: Int,
         positionMs: Long,
     ) {
-        val signature = computeQueueSignature(items)
+        val snapshots = toSnapshots(items)
+        val signature = computeSignatureFromSnapshots(snapshots)
         if (signature == lastQueueSignature) {
             savePosition(currentIndex, positionMs)
             return
@@ -84,7 +212,7 @@ class PlaybackStateStore(context: Context) {
 
         val safePosition = positionMs.coerceAtLeast(0L)
         ioExecutor.execute {
-            val serialized = serializeQueue(items)
+            val serialized = serializeSnapshots(snapshots)
             preferences.edit {
                 putString("queue_json", serialized)
                 putInt("current_index", currentIndex)
@@ -115,110 +243,47 @@ class PlaybackStateStore(context: Context) {
 
     fun loadState(hiddenTrackIds: Set<String>): RestoredPlaybackState {
         val shuffleEnabled = preferences.getBoolean("shuffle_enabled", false)
-        val repeatMode = when (
-            val savedRepeat = preferences.getInt("repeat_mode", Player.REPEAT_MODE_OFF)
-        ) {
-            Player.REPEAT_MODE_OFF,
-            Player.REPEAT_MODE_ONE,
-            Player.REPEAT_MODE_ALL -> savedRepeat
-
-            else -> Player.REPEAT_MODE_OFF
-        }
-
+        val savedRepeat = preferences.getInt("repeat_mode", Player.REPEAT_MODE_OFF)
         val savedIndex = preferences.getInt("current_index", 0)
         val savedPosition = preferences.getLong("position_ms", 0L).coerceAtLeast(0L)
         val queueJson = preferences.getString("queue_json", "[]") ?: "[]"
 
-        val parsedItems = mutableListOf<MediaItem>()
-        var adjustedIndex = savedIndex
-        var currentItemRemoved = false
+        val restored = restoreSnapshots(
+            queueJson = queueJson,
+            savedIndex = savedIndex,
+            savedPositionMs = savedPosition,
+            shuffleEnabled = shuffleEnabled,
+            savedRepeatMode = savedRepeat,
+            hiddenTrackIds = hiddenTrackIds,
+        )
 
-        try {
-            val array = JSONArray(queueJson)
-            for (i in 0 until array.length()) {
-                val obj = array.optJSONObject(i) ?: continue
-                val mediaId = obj.optString("mediaId", "")
-                val uriString = obj.optString("uri", "")
-                if (uriString.isBlank()) continue
+        lastQueueSignature = computeSignatureFromSnapshots(restored.items)
 
-                if (mediaId.isNotBlank() && mediaId in hiddenTrackIds) {
-                    if (i < savedIndex) {
-                        adjustedIndex--
-                    } else if (i == savedIndex) {
-                        currentItemRemoved = true
+        val mediaItems = restored.items.map { snapshot ->
+            val metadata = MediaMetadata.Builder()
+                .setTitle(snapshot.title)
+                .setArtist(snapshot.artist)
+                .setAlbumTitle(snapshot.album)
+                .apply {
+                    snapshot.artworkUri.takeIf { it.isNotBlank() }?.let {
+                        setArtworkUri(it.toUri())
                     }
-                    continue
                 }
+                .build()
 
-                val artworkString = obj.optString("artworkUri", "")
-                    .takeIf { it.isNotBlank() }
-
-                val metadata = MediaMetadata.Builder()
-                    .setTitle(obj.optString("title", "Unknown title"))
-                    .setArtist(obj.optString("artist", "Unknown artist"))
-                    .setAlbumTitle(obj.optString("album", "Unknown album"))
-                    .apply {
-                        artworkString?.let { setArtworkUri(it.toUri()) }
-                    }
-                    .build()
-
-                val mediaItem = MediaItem.Builder()
-                    .setUri(uriString.toUri())
-                    .setMediaId(mediaId)
-                    .setMediaMetadata(metadata)
-                    .build()
-
-                parsedItems.add(mediaItem)
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
+            MediaItem.Builder()
+                .setUri(snapshot.uri.toUri())
+                .setMediaId(snapshot.mediaId)
+                .setMediaMetadata(metadata)
+                .build()
         }
-
-        if (parsedItems.isEmpty()) {
-            lastQueueSignature = ""
-            return RestoredPlaybackState(
-                items = emptyList(),
-                currentIndex = C.INDEX_UNSET,
-                positionMs = 0L,
-                shuffleEnabled = shuffleEnabled,
-                repeatMode = repeatMode,
-            )
-        }
-
-        lastQueueSignature = computeQueueSignature(parsedItems)
-        val safeIndex = adjustedIndex.coerceIn(0, parsedItems.lastIndex)
-        val safePosition = if (currentItemRemoved) 0L else savedPosition
 
         return RestoredPlaybackState(
-            items = parsedItems,
-            currentIndex = safeIndex,
-            positionMs = safePosition,
-            shuffleEnabled = shuffleEnabled,
-            repeatMode = repeatMode,
+            items = mediaItems,
+            currentIndex = restored.currentIndex,
+            positionMs = restored.positionMs,
+            shuffleEnabled = restored.shuffleEnabled,
+            repeatMode = restored.repeatMode,
         )
-    }
-
-    private fun serializeQueue(items: List<MediaItem>): String {
-        val array = JSONArray()
-
-        items.forEach { item ->
-            val uri = item.localConfiguration?.uri?.toString()
-                ?: item.requestMetadata.mediaUri?.toString()
-                ?: return@forEach
-
-            val metadata = item.mediaMetadata
-            array.put(
-                JSONObject().apply {
-                    put("mediaId", item.mediaId)
-                    put("uri", uri)
-                    put("title", metadata.title?.toString() ?: "Unknown title")
-                    put("artist", metadata.artist?.toString() ?: "Unknown artist")
-                    put("album", metadata.albumTitle?.toString() ?: "Unknown album")
-                    put("artworkUri", metadata.artworkUri?.toString() ?: "")
-                },
-            )
-        }
-
-        return array.toString()
     }
 }
